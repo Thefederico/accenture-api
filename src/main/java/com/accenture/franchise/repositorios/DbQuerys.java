@@ -29,6 +29,22 @@ public class DbQuerys {
 				.defaultIfEmpty(false);
 	}
 
+	public Mono<Boolean> franchiseExistsByNameAndIdNot(String name, Long id) {
+		return client.sql("SELECT COUNT(1) AS total FROM franchises WHERE LOWER(name) = LOWER(:name) AND id <> :id")
+				.bind("name", name)
+				.bind("id", id)
+				.map((row, meta) -> row.get("total", Long.class) > 0)
+				.one()
+				.defaultIfEmpty(false);
+	}
+
+	public Mono<Franchise> findFranchiseById(Long id) {
+		return client.sql("SELECT id, name, created_at, updated_at FROM franchises WHERE id = :id")
+				.bind("id", id)
+				.map((row, meta) -> mapFranchise(row))
+				.one();
+	}
+
 	public Mono<Franchise> insertFranchise(String name) {
 		return client.sql("""
 				INSERT INTO franchises (name)
@@ -54,16 +70,16 @@ public class DbQuerys {
 		return value != null ? value.toInstant() : null;
 	}
 
-	public Mono<String> updateFranchiseName(Long id, String name) {
+	public Mono<Franchise> updateFranchiseName(Long id, String name) {
 		return client.sql("""
 				UPDATE franchises
 				SET name = :name, updated_at = NOW()
 				WHERE id = :id
-				RETURNING name
+				RETURNING id, name, created_at, updated_at
 				""")
 				.bind("id", id)
 				.bind("name", name)
-				.map((row, meta) -> row.get("name", String.class))
+				.map((row, meta) -> mapFranchise(row))
 				.one();
 	}
 }
