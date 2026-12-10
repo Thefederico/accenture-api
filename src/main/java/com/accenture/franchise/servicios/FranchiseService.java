@@ -1,20 +1,17 @@
 package com.accenture.franchise.servicios;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.accenture.franchise.config.AppLogger;
 import com.accenture.franchise.errores.DuplicateResourceException;
+import com.accenture.franchise.errores.ResourceNotFoundException;
 import com.accenture.franchise.modelos.Franchise;
 import com.accenture.franchise.repositorios.DbQuerys;
 
 import reactor.core.publisher.Mono;
 
-// TODO: dividir lógica de Branch y Product en servicios separados durante el refactor por dominio.
 @Service
 public class FranchiseService {
-
-	private static final Logger log = LoggerFactory.getLogger(FranchiseService.class);
 
 	private final DbQuerys dbQuerys;
 
@@ -24,33 +21,52 @@ public class FranchiseService {
 
 	public Mono<Franchise> createFranchise(String name) {
 		String cleanName = name.trim();
-		log.info("Creating franchise name={}", cleanName);
+		AppLogger.info(FranchiseService.class, "Creating franchise name={}", cleanName);
 
 		return dbQuerys.franchiseExistsByName(cleanName)
 				.flatMap(exists -> {
 					if (Boolean.TRUE.equals(exists)) {
-						log.warn("Franchise already exists name={}", cleanName);
+						AppLogger.warn(FranchiseService.class, "Franchise already exists name={}", cleanName);
 						return Mono.error(new DuplicateResourceException(
 								"Franchise already exists with name: " + cleanName));
 					} else {
-						return dbQuerys.insertFranchise(cleanName);
+						return dbQuerys.insertFranchise(cleanName)
+								.doOnSuccess(saved -> AppLogger.info(
+										FranchiseService.class,
+										"Franchise created id={} name={}",
+										saved.getId(),
+										saved.getName()));
 					}
 				});
 	}
 
-	public Mono<String> updateFranchiseName(Long id, String name) {
+	public Mono<Franchise> updateFranchiseName(Long id, String name) {
 		String cleanName = name.trim();
-		log.info("Updating franchise id={} to name={}", id, cleanName);
+		AppLogger.info(FranchiseService.class, "Updating franchise id={} to name={}", id, cleanName);
 
-		return dbQuerys.franchiseExistsByName(cleanName)
-				.flatMap(exists -> {
-					if (Boolean.TRUE.equals(exists)) {
-						log.warn("Franchise already exists name={}", cleanName);
-						return Mono.error(new DuplicateResourceException(
-								"Franchise already exists with name: " + cleanName));
-					} else {
-						return dbQuerys.updateFranchiseName(id, cleanName);
-					}
-				});
+		return dbQuerys.findFranchiseById(id)
+				.switchIfEmpty(Mono.defer(() -> {
+					AppLogger.warn(FranchiseService.class, "Franchise not found id={}", id);
+					return Mono.error(new ResourceNotFoundException("Franchise not found with id: " + id));
+				}))
+				.flatMap(existing -> dbQuerys.franchiseExistsByNameAndIdNot(cleanName, existing.getId())
+						.flatMap(exists -> {
+							if (Boolean.TRUE.equals(exists)) {
+								AppLogger.warn(FranchiseService.class, "Franchise already exists name={}", cleanName);
+								return Mono.error(new DuplicateResourceException(
+										"Franchise already exists with name: " + cleanName));
+							} else {
+								if (existing.getName().equals(cleanName)) {
+									AppLogger.debug(FranchiseService.class, "Franchise name unchanged id={}", id);
+									return Mono.just(existing);
+								}
+								return dbQuerys.updateFranchiseName(existing.getId(), cleanName)
+										.doOnSuccess(updated -> AppLogger.info(
+												FranchiseService.class,
+												"Franchise updated id={} name={}",
+												updated.getId(),
+												updated.getName()));
+							}
+						}));
 	}
 }
