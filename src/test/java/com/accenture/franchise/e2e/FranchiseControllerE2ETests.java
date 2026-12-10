@@ -1,0 +1,189 @@
+package com.accenture.franchise.e2e;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+
+import com.accenture.franchise.dtos.FranchiseRequest;
+import com.accenture.franchise.dtos.FranchiseResponse;
+import com.accenture.franchise.dtos.PageResponse;
+import com.accenture.franchise.dtos.UpdateNameRequest;
+import com.accenture.franchise.errores.ApiErrorResponse;
+
+@DisplayName("FranchiseController E2E")
+class FranchiseControllerE2ETests extends E2ETestTemplate {
+
+	private FranchiseResponse createFranchise(String name) {
+		FranchiseResponse created = webTestClient.post()
+				.uri("/api/v1/franchises")
+				.contentType(MediaType.APPLICATION_JSON)
+				.bodyValue(new FranchiseRequest(name))
+				.exchange()
+				.expectStatus().isCreated()
+				.expectBody(FranchiseResponse.class)
+				.returnResult()
+				.getResponseBody();
+
+		assertThat(created).isNotNull();
+		createdFranchiseIds.add(created.id());
+		return created;
+	}
+
+	@Nested
+	@DisplayName("POST /api/v1/franchises")
+	class CreateFranchise {
+
+		@Test
+		@DisplayName("crea la franquicia, normaliza el nombre y devuelve 201")
+		void createsFranchise() {
+			String rawName = "  E2E Franchise " + UUID.randomUUID() + "  ";
+			String cleanName = rawName.trim();
+
+			FranchiseResponse created = createFranchise(rawName);
+
+			assertThat(created.id()).isPositive();
+			assertThat(created.name()).isEqualTo(cleanName);
+			assertThat(created.createdAt()).isNotNull();
+			assertThat(created.updatedAt()).isNotNull();
+		}
+
+		@Test
+		@DisplayName("devuelve 409 si ya existe una franquicia con el mismo nombre")
+		void returnsConflictOnDuplicateName() {
+			String uniqueName = "E2E Dup " + UUID.randomUUID();
+			createFranchise(uniqueName);
+
+			ApiErrorResponse conflict = webTestClient.post()
+					.uri("/api/v1/franchises")
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new FranchiseRequest(uniqueName))
+					.exchange()
+					.expectStatus().isEqualTo(409)
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(conflict).isNotNull();
+			assertThat(conflict.status()).isEqualTo(409);
+			assertThat(conflict.message()).contains(uniqueName);
+		}
+
+		@Test
+		@DisplayName("devuelve 400 si el nombre está en blanco")
+		void returnsBadRequestOnBlankName() {
+			ApiErrorResponse badRequest = webTestClient.post()
+					.uri("/api/v1/franchises")
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new FranchiseRequest("   "))
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(badRequest).isNotNull();
+			assertThat(badRequest.status()).isEqualTo(400);
+			assertThat(badRequest.details()).containsKey("name");
+		}
+	}
+
+	@Nested
+	@DisplayName("GET /api/v1/franchises")
+	class ListFranchises {
+
+		@Test
+		@DisplayName("lista las franquicias paginadas")
+		void listsFranchises() {
+			FranchiseResponse created = createFranchise("E2E List " + UUID.randomUUID());
+
+			PageResponse<FranchiseResponse> page = webTestClient.get()
+					.uri("/api/v1/franchises?offset=0&limit=50")
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<PageResponse<FranchiseResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(page).isNotNull();
+			assertThat(page.offset()).isZero();
+			assertThat(page.limit()).isEqualTo(50);
+			assertThat(page.total()).isGreaterThanOrEqualTo(1);
+			assertThat(page.items())
+					.extracting(FranchiseResponse::id)
+					.contains(created.id());
+		}
+	}
+
+	@Nested
+	@DisplayName("PATCH /api/v1/franchises/{id}/name")
+	class UpdateFranchiseName {
+
+		@Test
+		@DisplayName("actualiza el nombre de la franquicia y lo normaliza")
+		void updatesName() {
+			FranchiseResponse created = createFranchise("E2E Before " + UUID.randomUUID());
+			String renamed = "E2E Renamed " + UUID.randomUUID();
+
+			FranchiseResponse updated = webTestClient.patch()
+					.uri("/api/v1/franchises/{id}/name", created.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest("  " + renamed + "  "))
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(FranchiseResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(updated).isNotNull();
+			assertThat(updated.id()).isEqualTo(created.id());
+			assertThat(updated.name()).isEqualTo(renamed);
+		}
+
+		@Test
+		@DisplayName("devuelve 409 si el nuevo nombre ya existe")
+		void returnsConflictOnDuplicateName() {
+			String firstName = "E2E First " + UUID.randomUUID();
+			String secondName = "E2E Second " + UUID.randomUUID();
+			createFranchise(firstName);
+			FranchiseResponse second = createFranchise(secondName);
+
+			ApiErrorResponse conflict = webTestClient.patch()
+					.uri("/api/v1/franchises/{id}/name", second.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest(firstName))
+					.exchange()
+					.expectStatus().isEqualTo(409)
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(conflict).isNotNull();
+			assertThat(conflict.status()).isEqualTo(409);
+			assertThat(conflict.message()).contains(firstName);
+		}
+
+		@Test
+		@DisplayName("devuelve 404 cuando la franquicia no existe")
+		void returnsNotFound() {
+			ApiErrorResponse notFound = webTestClient.patch()
+					.uri("/api/v1/franchises/{id}/name", 999999999L)
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest("Valid Name"))
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
+			assertThat(notFound.message()).contains("999999999");
+		}
+	}
+}
