@@ -11,29 +11,35 @@ import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.errores.DuplicateResourceException;
 import com.accenture.franchise.errores.ResourceNotFoundException;
 import com.accenture.franchise.modelos.Branch;
-import com.accenture.franchise.repositorios.DbQuerys;
+import com.accenture.franchise.repositorios.BranchRepository;
+import com.accenture.franchise.repositorios.FranchiseRepository;
 
 import reactor.core.publisher.Mono;
 
 @Service
 public class BranchService {
 
-	private final DbQuerys dbQuerys;
+	private final BranchRepository branchRepository;
+	private final FranchiseRepository franchiseRepository;
 
-	public BranchService(DbQuerys dbQuerys) {
-		this.dbQuerys = dbQuerys;
+	public BranchService(
+			BranchRepository branchRepository,
+			FranchiseRepository franchiseRepository
+	) {
+		this.branchRepository = branchRepository;
+		this.franchiseRepository = franchiseRepository;
 	}
 
 	public Mono<Branch> addBranchToFranchise(Long franchiseId, String name) {
 		String cleanName = name.trim();
 		AppLogger.info(BranchService.class, "Adding branch name={} to franchiseId={}", cleanName, franchiseId);
 
-		return dbQuerys.findFranchiseById(franchiseId)
+		return franchiseRepository.findById(franchiseId)
 				.switchIfEmpty(Mono.defer(() -> {
 					AppLogger.warn(BranchService.class, "Franchise not found id={}", franchiseId);
 					return Mono.error(new ResourceNotFoundException("Franchise not found with id: " + franchiseId));
 				}))
-				.flatMap(franchise -> dbQuerys.branchExistsInFranchise(franchise.getId(), cleanName)
+				.flatMap(franchise -> branchRepository.existsInFranchise(franchise.getId(), cleanName)
 						.flatMap(exists -> {
 							if (Boolean.TRUE.equals(exists)) {
 								AppLogger.warn(
@@ -44,7 +50,7 @@ public class BranchService {
 								return Mono.error(new DuplicateResourceException(
 										"Branch already exists in franchise " + franchiseId + " with name: " + cleanName));
 							} else {
-								return dbQuerys.insertBranch(franchise.getId(), cleanName)
+								return branchRepository.insert(franchise.getId(), cleanName)
 										.doOnSuccess(saved -> AppLogger.info(
 												BranchService.class,
 												"Branch created id={} franchiseId={} name={}",
@@ -72,14 +78,14 @@ public class BranchService {
 				safeOffset,
 				safeLimit);
 
-		return dbQuerys.findFranchiseById(franchiseId)
+		return franchiseRepository.findById(franchiseId)
 				.switchIfEmpty(Mono.defer(() -> {
 					AppLogger.warn(BranchService.class, "Franchise not found id={}", franchiseId);
 					return Mono.error(new ResourceNotFoundException("Franchise not found with id: " + franchiseId));
 				}))
 				.flatMap(franchise -> Mono.zip(
-						dbQuerys.listBranchesByFranchiseId(franchise.getId(), name, safeOffset, safeLimit).collectList(),
-						dbQuerys.countBranchesByFranchiseId(franchise.getId(), name)
+						branchRepository.listByFranchiseId(franchise.getId(), name, safeOffset, safeLimit).collectList(),
+						branchRepository.countByFranchiseId(franchise.getId(), name)
 				))
 				.map(tuple -> {
 					List<BranchResponse> items = tuple.getT1().stream()
@@ -99,9 +105,9 @@ public class BranchService {
 
 		Mono<BranchDetailResponse> query;
 		if (includeFranchise) {
-			query = dbQuerys.findBranchDetailById(branchId);
+			query = branchRepository.findDetailById(branchId);
 		} else {
-			query = dbQuerys.findBranchById(branchId).map(BranchDetailResponse::from);
+			query = branchRepository.findById(branchId).map(BranchDetailResponse::from);
 		}
 
 		return query.switchIfEmpty(Mono.defer(() -> {
@@ -114,13 +120,13 @@ public class BranchService {
 		String cleanName = newName.trim();
 		AppLogger.info(BranchService.class, "Updating branch id={} to name={}", branchId, cleanName);
 
-		return dbQuerys.findBranchById(branchId)
+		return branchRepository.findById(branchId)
 				.switchIfEmpty(Mono.defer(() -> {
 					AppLogger.warn(BranchService.class, "Branch not found id={}", branchId);
 					return Mono.error(new ResourceNotFoundException("Branch not found with id: " + branchId));
 				}))
-				.flatMap(existing -> dbQuerys
-						.branchExistsInFranchiseAndIdNot(existing.getFranchiseId(), cleanName, existing.getId())
+				.flatMap(existing -> branchRepository
+						.existsInFranchiseAndIdNot(existing.getFranchiseId(), cleanName, existing.getId())
 						.flatMap(exists -> {
 							if (Boolean.TRUE.equals(exists)) {
 								AppLogger.warn(
@@ -136,7 +142,7 @@ public class BranchService {
 									AppLogger.debug(BranchService.class, "Branch name unchanged id={}", branchId);
 									return Mono.just(existing);
 								}
-								return dbQuerys.updateBranchName(existing.getId(), cleanName)
+								return branchRepository.updateName(existing.getId(), cleanName)
 										.doOnSuccess(updated -> AppLogger.info(
 												BranchService.class,
 												"Branch updated id={} name={}",
