@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accenture.franchise.config.AppLogger;
+import com.accenture.franchise.dtos.FranchiseDetailResponse;
 import com.accenture.franchise.dtos.FranchiseRequest;
 import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
@@ -45,7 +46,7 @@ public class FranchiseController {
 			@RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit,
 			@RequestParam(required = false) String name,
-			@RequestParam(required = false) long id) {
+			@RequestParam(required = false) Long id) {
 		AppLogger.info(
 				FranchiseController.class,
 				"GET /api/v1/franchises offset={} limit={} name={} id={}",
@@ -54,6 +55,14 @@ public class FranchiseController {
 				name,
 				id);
 		return franchiseService.listFranchises(id, name, offset, limit)
+				.map(ResponseEntity::ok);
+	}
+
+	@GetMapping("/franchises/{franchiseId}")
+	public Mono<ResponseEntity<FranchiseDetailResponse>> getFranchiseDetails(
+			@PathVariable Long franchiseId) {
+		AppLogger.info(FranchiseController.class, "GET /api/v1/franchises/{}", franchiseId);
+		return franchiseService.getFranchiseDetails(franchiseId)
 				.map(ResponseEntity::ok);
 	}
 

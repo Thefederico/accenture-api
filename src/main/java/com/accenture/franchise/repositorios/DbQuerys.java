@@ -6,6 +6,8 @@ import java.time.OffsetDateTime;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 
+import com.accenture.franchise.dtos.BranchDetailResponse;
+import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.libreria.QueryFilterPipeline;
 import com.accenture.franchise.modelos.Branch;
 import com.accenture.franchise.modelos.Franchise;
@@ -170,5 +172,76 @@ public class DbQuerys {
                 .map((row, meta) -> row.get("total", Long.class))
                 .one()
                 .defaultIfEmpty(0L);
+    }
+
+    public Mono<Branch> findBranchById(Long id) {
+        return client.sql("""
+				SELECT id, franchise_id, name, created_at, updated_at
+				FROM branches
+				WHERE id = :id
+				""")
+                .bind("id", id)
+                .map((row, meta) -> mapBranch(row))
+                .one();
+    }
+
+    public Mono<BranchDetailResponse> findBranchDetailById(Long id) {
+        return client.sql("""
+				SELECT
+				    b.id AS branch_id,
+				    b.franchise_id AS branch_franchise_id,
+				    b.name AS branch_name,
+				    b.created_at AS branch_created_at,
+				    b.updated_at AS branch_updated_at,
+				    f.id AS f_id,
+				    f.name AS f_name,
+				    f.created_at AS f_created_at,
+				    f.updated_at AS f_updated_at
+				FROM branches b
+				INNER JOIN franchises f ON f.id = b.franchise_id
+				WHERE b.id = :id
+				""")
+                .bind("id", id)
+                .map((row, meta) -> new BranchDetailResponse(
+                        row.get("branch_id", Long.class),
+                        row.get("branch_franchise_id", Long.class),
+                        row.get("branch_name", String.class),
+                        toInstant(row, "branch_created_at"),
+                        toInstant(row, "branch_updated_at"),
+                        new FranchiseResponse(
+                                row.get("f_id", Long.class),
+                                row.get("f_name", String.class),
+                                toInstant(row, "f_created_at"),
+                                toInstant(row, "f_updated_at")
+                        )
+                ))
+                .one();
+    }
+
+    public Mono<Boolean> branchExistsInFranchiseAndIdNot(Long franchiseId, String name, Long id) {
+        return client.sql("""
+				SELECT COUNT(1) AS total
+				FROM branches
+				WHERE franchise_id = :franchiseId AND LOWER(name) = LOWER(:name) AND id <> :id
+				""")
+                .bind("franchiseId", franchiseId)
+                .bind("name", name)
+                .bind("id", id)
+                .map((row, meta) -> row.get("total", Long.class) > 0)
+                .one()
+                .defaultIfEmpty(false);
+    }
+
+    public Mono<Branch> updateBranchName(Long id, String name) {
+        return client.sql("""
+				UPDATE branches
+				SET name = :name, updated_at = NOW()
+				WHERE id = :id
+				RETURNING id, franchise_id, name, created_at, updated_at
+				""")
+                .bind("id", id)
+                .bind("name", name)
+                .map((row, meta) -> mapBranch(row))
+                .one();
     }
 }

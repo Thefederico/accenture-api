@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.accenture.franchise.config.AppLogger;
+import com.accenture.franchise.dtos.FranchiseDetailResponse;
 import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.errores.DuplicateResourceException;
@@ -96,5 +97,16 @@ public class FranchiseService {
             long total = tuple.getT2();
             return PageResponse.of(items, safeOffset, safeLimit, total);
         });
+    }
+
+    public Mono<FranchiseDetailResponse> getFranchiseDetails(Long id) {
+        AppLogger.info(FranchiseService.class, "Retrieving franchise details id={}", id);
+        return dbQuerys.findFranchiseById(id)
+                .switchIfEmpty(Mono.defer(() -> {
+                    AppLogger.warn(FranchiseService.class, "Franchise not found id={}", id);
+                    return Mono.error(new ResourceNotFoundException("Franchise not found with id: " + id));
+                }))
+                .flatMap(franchise -> dbQuerys.countBranchesByFranchiseId(franchise.getId(), null)
+                        .map(branchCount -> FranchiseDetailResponse.from(franchise, branchCount)));
     }
 }
