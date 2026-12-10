@@ -200,4 +200,52 @@ class ProductControllerE2ETests extends E2ETestTemplate {
 			assertThat(notFound.status()).isEqualTo(404);
 		}
 	}
+
+	@Nested
+	@DisplayName("DELETE /api/v1/branches/{branchId}/products/{productId}")
+	class RemoveProductFromBranch {
+
+		@Test
+		@DisplayName("elimina el producto de la sucursal y devuelve 204")
+		void deletesProductFromBranch() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			ProductResponse product = createProduct(branch.id(), "E2E Temp " + UUID.randomUUID(), 12);
+
+			webTestClient.delete()
+					.uri("/api/v1/branches/{branchId}/products/{productId}", branch.id(), product.id())
+					.exchange()
+					.expectStatus().isNoContent()
+					.expectBody().isEmpty();
+
+			PageResponse<ProductResponse> afterDelete = webTestClient.get()
+					.uri("/api/v1/branches/{branchId}/products", branch.id())
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<PageResponse<ProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(afterDelete).isNotNull();
+			assertThat(afterDelete.items()).isEmpty();
+		}
+
+		@Test
+		@DisplayName("devuelve 404 si el producto no existe en la sucursal")
+		void returnsNotFoundWhenProductMissing() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+
+			ApiErrorResponse notFound = webTestClient.delete()
+					.uri("/api/v1/branches/{branchId}/products/{productId}", branch.id(), 999999L)
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
+		}
+	}
 }
