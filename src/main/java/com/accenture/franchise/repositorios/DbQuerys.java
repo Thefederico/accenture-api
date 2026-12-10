@@ -217,4 +217,31 @@ public class DbQuerys {
                 ))
                 .one();
     }
+
+    public Mono<Boolean> branchExistsInFranchiseAndIdNot(Long franchiseId, String name, Long id) {
+        return client.sql("""
+				SELECT COUNT(1) AS total
+				FROM branches
+				WHERE franchise_id = :franchiseId AND LOWER(name) = LOWER(:name) AND id <> :id
+				""")
+                .bind("franchiseId", franchiseId)
+                .bind("name", name)
+                .bind("id", id)
+                .map((row, meta) -> row.get("total", Long.class) > 0)
+                .one()
+                .defaultIfEmpty(false);
+    }
+
+    public Mono<Branch> updateBranchName(Long id, String name) {
+        return client.sql("""
+				UPDATE branches
+				SET name = :name, updated_at = NOW()
+				WHERE id = :id
+				RETURNING id, franchise_id, name, created_at, updated_at
+				""")
+                .bind("id", id)
+                .bind("name", name)
+                .map((row, meta) -> mapBranch(row))
+                .one();
+    }
 }

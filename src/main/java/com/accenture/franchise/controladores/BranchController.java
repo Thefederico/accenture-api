@@ -3,6 +3,7 @@ package com.accenture.franchise.controladores;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +16,7 @@ import com.accenture.franchise.dtos.BranchDetailResponse;
 import com.accenture.franchise.dtos.BranchRequest;
 import com.accenture.franchise.dtos.BranchResponse;
 import com.accenture.franchise.dtos.PageResponse;
+import com.accenture.franchise.dtos.UpdateNameRequest;
 import com.accenture.franchise.servicios.BranchService;
 
 import jakarta.validation.Valid;
@@ -74,6 +76,21 @@ public class BranchController {
 				branchId,
 				includeFranchise);
 		return branchService.getBranchById(branchId, includeFranchise)
+				.map(ResponseEntity::ok);
+	}
+
+	@PatchMapping("/branches/{branchId}/name")
+	public Mono<ResponseEntity<BranchResponse>> updateBranchName(
+			@PathVariable Long branchId,
+			@Valid @RequestBody UpdateNameRequest request
+	) {
+		AppLogger.info(
+				BranchController.class,
+				"PATCH /api/v1/branches/{}/name newName={}",
+				branchId,
+				request.name());
+		return branchService.updateBranchName(branchId, request.name())
+				.map(BranchResponse::from)
 				.map(ResponseEntity::ok);
 	}
 }

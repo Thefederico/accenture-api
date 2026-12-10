@@ -109,4 +109,40 @@ public class BranchService {
 			return Mono.error(new ResourceNotFoundException("Branch not found with id: " + branchId));
 		}));
 	}
+
+	public Mono<Branch> updateBranchName(Long branchId, String newName) {
+		String cleanName = newName.trim();
+		AppLogger.info(BranchService.class, "Updating branch id={} to name={}", branchId, cleanName);
+
+		return dbQuerys.findBranchById(branchId)
+				.switchIfEmpty(Mono.defer(() -> {
+					AppLogger.warn(BranchService.class, "Branch not found id={}", branchId);
+					return Mono.error(new ResourceNotFoundException("Branch not found with id: " + branchId));
+				}))
+				.flatMap(existing -> dbQuerys
+						.branchExistsInFranchiseAndIdNot(existing.getFranchiseId(), cleanName, existing.getId())
+						.flatMap(exists -> {
+							if (Boolean.TRUE.equals(exists)) {
+								AppLogger.warn(
+										BranchService.class,
+										"Branch already exists name={} in franchiseId={}",
+										cleanName,
+										existing.getFranchiseId());
+								return Mono.error(new DuplicateResourceException(
+										"Branch already exists in franchise " + existing.getFranchiseId()
+												+ " with name: " + cleanName));
+							} else {
+								if (existing.getName().equals(cleanName)) {
+									AppLogger.debug(BranchService.class, "Branch name unchanged id={}", branchId);
+									return Mono.just(existing);
+								}
+								return dbQuerys.updateBranchName(existing.getId(), cleanName)
+										.doOnSuccess(updated -> AppLogger.info(
+												BranchService.class,
+												"Branch updated id={} name={}",
+												updated.getId(),
+												updated.getName()));
+							}
+						}));
+	}
 }
