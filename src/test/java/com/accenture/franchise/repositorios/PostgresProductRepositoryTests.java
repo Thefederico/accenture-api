@@ -18,6 +18,7 @@ import org.springframework.r2dbc.core.RowsFetchSpec;
 
 import com.accenture.franchise.modelos.Product;
 
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -150,6 +151,59 @@ class PostgresProductRepositoryTests extends RepositoryTestTemplate {
 
 			verify(spec).bind("id", 4L);
 			verify(spec).bind("stock", 50);
+		}
+	}
+
+	@Nested
+	@DisplayName("listByBranchId y countByBranchId")
+	class ListAndCount {
+
+		@Test
+		@DisplayName("lista productos con filtros de sucursal, nombre y paginación")
+		@SuppressWarnings("unchecked")
+		void listByBranchIdAppliesFiltersAndPagination() {
+			RowsFetchSpec<Product> fetchSpec = mock(RowsFetchSpec.class);
+			String expectedSql = "SELECT id, branch_id, name, stock, created_at, updated_at FROM products "
+					+ "WHERE branch_id = :branch_id AND LOWER(name) LIKE LOWER(:name) "
+					+ "ORDER BY id ASC OFFSET :offset LIMIT :limit";
+
+			when(client.sql(expectedSql)).thenReturn(spec);
+			when(spec.bind("branch_id", 10L)).thenReturn(spec);
+			when(spec.bind("name", "%Burger%")).thenReturn(spec);
+			when(spec.bind("offset", 0)).thenReturn(spec);
+			when(spec.bind("limit", 20)).thenReturn(spec);
+			when(spec.map(any(BiFunction.class))).thenReturn(fetchSpec);
+			when(fetchSpec.all()).thenReturn(Flux.empty());
+
+			StepVerifier.create(productRepository.listByBranchId(10L, "  Burger  ", 0, 20))
+					.verifyComplete();
+
+			verify(client).sql(expectedSql);
+			verify(spec).bind("branch_id", 10L);
+			verify(spec).bind("name", "%Burger%");
+			verify(spec).bind("offset", 0);
+			verify(spec).bind("limit", 20);
+		}
+
+		@Test
+		@DisplayName("cuenta productos filtrando por branchId y nombre")
+		@SuppressWarnings("unchecked")
+		void countByBranchIdBindsBranchIdAndName() {
+			RowsFetchSpec<Long> fetchSpec = mock(RowsFetchSpec.class);
+			String expectedSql = "SELECT COUNT(1) AS total FROM products "
+					+ "WHERE branch_id = :branch_id AND LOWER(name) LIKE LOWER(:name)";
+
+			when(client.sql(expectedSql)).thenReturn(spec);
+			when(spec.bind("branch_id", 10L)).thenReturn(spec);
+			when(spec.bind("name", "%Papas%")).thenReturn(spec);
+			when(spec.map(any(BiFunction.class))).thenReturn(fetchSpec);
+			when(fetchSpec.one()).thenReturn(Mono.just(3L));
+
+			StepVerifier.create(productRepository.countByBranchId(10L, "Papas"))
+					.expectNext(3L)
+					.verifyComplete();
+
+			verify(client).sql(expectedSql);
 		}
 	}
 }
