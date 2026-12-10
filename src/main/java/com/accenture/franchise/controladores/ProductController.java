@@ -2,13 +2,16 @@ package com.accenture.franchise.controladores;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accenture.franchise.config.AppLogger;
+import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
 import com.accenture.franchise.servicios.ProductService;
@@ -40,5 +43,23 @@ public class ProductController {
 		return productService.addProductToBranch(branchId, request.name(), request.stock())
 				.map(ProductResponse::from)
 				.map(body -> ResponseEntity.status(HttpStatus.CREATED).body(body));
+	}
+
+	@GetMapping("/branches/{branchId}/products")
+	public Mono<ResponseEntity<PageResponse<ProductResponse>>> listProductsByBranch(
+			@PathVariable Long branchId,
+			@RequestParam(required = false) String name,
+			@RequestParam(defaultValue = "0") int offset,
+			@RequestParam(defaultValue = "20") int limit
+	) {
+		AppLogger.info(
+				ProductController.class,
+				"GET /api/v1/branches/{}/products name={} offset={} limit={}",
+				branchId,
+				name,
+				offset,
+				limit);
+		return productService.listProductsByBranch(branchId, name, offset, limit)
+				.map(ResponseEntity::ok);
 	}
 }
