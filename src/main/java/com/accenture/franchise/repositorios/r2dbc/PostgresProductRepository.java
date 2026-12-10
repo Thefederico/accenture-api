@@ -6,10 +6,12 @@ import java.time.OffsetDateTime;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 
+import com.accenture.franchise.libreria.QueryFilterPipeline;
 import com.accenture.franchise.modelos.Product;
 import com.accenture.franchise.repositorios.ProductRepository;
 
 import io.r2dbc.spi.Row;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Repository
@@ -47,6 +49,32 @@ public class PostgresProductRepository implements ProductRepository {
 				.bind("stock", stock)
 				.map((row, meta) -> mapProduct(row))
 				.one();
+	}
+
+	@Override
+	public Flux<Product> listByBranchId(Long branchId, String name, int offset, int limit) {
+		return QueryFilterPipeline
+				.from("SELECT id, branch_id, name, stock, created_at, updated_at FROM products")
+				.byId("branch_id", branchId)
+				.byName(name)
+				.paginate("id ASC", offset, limit)
+				.build()
+				.bindTo(client)
+				.map((row, meta) -> mapProduct(row))
+				.all();
+	}
+
+	@Override
+	public Mono<Long> countByBranchId(Long branchId, String name) {
+		return QueryFilterPipeline
+				.from("SELECT COUNT(1) AS total FROM products")
+				.byId("branch_id", branchId)
+				.byName(name)
+				.build()
+				.bindTo(client)
+				.map((row, meta) -> row.get("total", Long.class))
+				.one()
+				.defaultIfEmpty(0L);
 	}
 
 	@Override

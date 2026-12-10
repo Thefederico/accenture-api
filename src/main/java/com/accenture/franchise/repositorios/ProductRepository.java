@@ -2,6 +2,7 @@ package com.accenture.franchise.repositorios;
 
 import com.accenture.franchise.modelos.Product;
 
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 public interface ProductRepository {
@@ -9,6 +10,10 @@ public interface ProductRepository {
 	Mono<Boolean> existsInBranch(Long branchId, String name);
 
 	Mono<Product> insert(Long branchId, String name, Integer stock);
+
+	Flux<Product> listByBranchId(Long branchId, String name, int offset, int limit);
+
+	Mono<Long> countByBranchId(Long branchId, String name);
 
 	Mono<Product> findById(Long id);
 
