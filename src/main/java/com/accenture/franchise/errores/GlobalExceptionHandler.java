@@ -13,6 +13,8 @@ import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.server.ServerWebInputException;
 
+import com.accenture.franchise.config.AppLogger;
+
 import jakarta.validation.ConstraintViolationException;
 
 @RestControllerAdvice
@@ -73,6 +75,13 @@ public class GlobalExceptionHandler {
 			String message,
 			Map<String, String> details
 	) {
+		AppLogger.warn(
+				GlobalExceptionHandler.class,
+				"HTTP {} ({}): {} details={}",
+				status.value(),
+				status.getReasonPhrase(),
+				message,
+				details);
 		return ResponseEntity.status(status)
 				.body(ApiErrorResponse.of(status.value(), status.getReasonPhrase(), message, details));
 	}
