@@ -17,6 +17,7 @@ import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
+import com.accenture.franchise.dtos.UpdateStockRequest;
 import com.accenture.franchise.errores.ApiErrorResponse;
 
 @DisplayName("ProductController E2E")
@@ -246,6 +247,71 @@ class ProductControllerE2ETests extends E2ETestTemplate {
 
 			assertThat(notFound).isNotNull();
 			assertThat(notFound.status()).isEqualTo(404);
+		}
+	}
+
+	@Nested
+	@DisplayName("PATCH /api/v1/products/{productId}/stock")
+	class UpdateProductStock {
+
+		@Test
+		@DisplayName("actualiza el stock del producto y devuelve 200")
+		void updatesProductStock() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			ProductResponse product = createProduct(branch.id(), "E2E Stock " + UUID.randomUUID(), 10);
+
+			ProductResponse updated = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/stock", product.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateStockRequest(75))
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(ProductResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(updated).isNotNull();
+			assertThat(updated.id()).isEqualTo(product.id());
+			assertThat(updated.stock()).isEqualTo(75);
+		}
+
+		@Test
+		@DisplayName("devuelve 404 si el producto no existe")
+		void returnsNotFoundWhenProductMissing() {
+			ApiErrorResponse notFound = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/stock", 999999L)
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateStockRequest(50))
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
+		}
+
+		@Test
+		@DisplayName("devuelve 400 si el stock es negativo")
+		void returnsBadRequestWhenStockNegative() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			ProductResponse product = createProduct(branch.id(), "E2E Stock Invalid " + UUID.randomUUID(), 10);
+
+			ApiErrorResponse badRequest = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/stock", product.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateStockRequest(-5))
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(badRequest).isNotNull();
+			assertThat(badRequest.status()).isEqualTo(400);
 		}
 	}
 }
