@@ -32,7 +32,7 @@ class BranchServiceTests extends ServiceTestBase {
 
 	@BeforeEach
 	void setUp() {
-		branchService = new BranchService(dbQuerys);
+		branchService = new BranchService(branchRepository, franchiseRepository);
 	}
 
 	@Nested
@@ -45,27 +45,27 @@ class BranchServiceTests extends ServiceTestBase {
 			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
 			Branch saved = new Branch(10L, 1L, "Centro", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(franchise));
-			when(dbQuerys.branchExistsInFranchise(1L, "Centro")).thenReturn(Mono.just(false));
-			when(dbQuerys.insertBranch(1L, "Centro")).thenReturn(Mono.just(saved));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(franchise));
+			when(branchRepository.existsInFranchise(1L, "Centro")).thenReturn(Mono.just(false));
+			when(branchRepository.insert(1L, "Centro")).thenReturn(Mono.just(saved));
 
 			StepVerifier.create(branchService.addBranchToFranchise(1L, "  Centro  "))
 					.expectNext(saved)
 					.verifyComplete();
 
-			verify(dbQuerys).insertBranch(1L, "Centro");
+			verify(branchRepository).insert(1L, "Centro");
 		}
 
 		@Test
 		@DisplayName("falla si la franquicia no existe")
 		void failsWhenFranchiseDoesNotExist() {
-			when(dbQuerys.findFranchiseById(99L)).thenReturn(Mono.empty());
+			when(franchiseRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(branchService.addBranchToFranchise(99L, "Centro"))
 					.expectError(ResourceNotFoundException.class)
 					.verify();
 
-			verify(dbQuerys, never()).insertBranch(any(), any());
+			verify(branchRepository, never()).insert(any(), any());
 		}
 
 		@Test
@@ -73,14 +73,14 @@ class BranchServiceTests extends ServiceTestBase {
 		void failsWhenBranchAlreadyExists() {
 			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(franchise));
-			when(dbQuerys.branchExistsInFranchise(1L, "Centro")).thenReturn(Mono.just(true));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(franchise));
+			when(branchRepository.existsInFranchise(1L, "Centro")).thenReturn(Mono.just(true));
 
 			StepVerifier.create(branchService.addBranchToFranchise(1L, "Centro"))
 					.expectError(DuplicateResourceException.class)
 					.verify();
 
-			verify(dbQuerys, never()).insertBranch(any(), any());
+			verify(branchRepository, never()).insert(any(), any());
 		}
 	}
 
@@ -94,9 +94,9 @@ class BranchServiceTests extends ServiceTestBase {
 			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
 			Branch branch = new Branch(10L, 1L, "Centro", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(franchise));
-			when(dbQuerys.listBranchesByFranchiseId(1L, null, 0, 20)).thenReturn(Flux.just(branch));
-			when(dbQuerys.countBranchesByFranchiseId(1L, null)).thenReturn(Mono.just(1L));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(franchise));
+			when(branchRepository.listByFranchiseId(1L, null, 0, 20)).thenReturn(Flux.just(branch));
+			when(branchRepository.countByFranchiseId(1L, null)).thenReturn(Mono.just(1L));
 
 			StepVerifier.create(branchService.listBranchesByFranchise(1L, null, 0, 20))
 					.assertNext(page -> {
@@ -110,13 +110,13 @@ class BranchServiceTests extends ServiceTestBase {
 		@Test
 		@DisplayName("falla si la franquicia no existe")
 		void failsWhenFranchiseDoesNotExist() {
-			when(dbQuerys.findFranchiseById(99L)).thenReturn(Mono.empty());
+			when(franchiseRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(branchService.listBranchesByFranchise(99L, null, 0, 20))
 					.expectError(ResourceNotFoundException.class)
 					.verify();
 
-			verify(dbQuerys, never()).listBranchesByFranchiseId(any(), any(), anyInt(), anyInt());
+			verify(branchRepository, never()).listByFranchiseId(any(), any(), anyInt(), anyInt());
 		}
 	}
 
@@ -128,7 +128,7 @@ class BranchServiceTests extends ServiceTestBase {
 		@DisplayName("devuelve detalle sin franquicia cuando includeFranchise es false")
 		void returnsBranchWithoutFranchise() {
 			Branch branch = new Branch(10L, 1L, "Centro", null, null);
-			when(dbQuerys.findBranchById(10L)).thenReturn(Mono.just(branch));
+			when(branchRepository.findById(10L)).thenReturn(Mono.just(branch));
 
 			StepVerifier.create(branchService.getBranchById(10L, false))
 					.assertNext(detail -> {
@@ -138,7 +138,7 @@ class BranchServiceTests extends ServiceTestBase {
 					})
 					.verifyComplete();
 
-			verify(dbQuerys, never()).findBranchDetailById(any());
+			verify(branchRepository, never()).findDetailById(any());
 		}
 
 		@Test
@@ -146,7 +146,7 @@ class BranchServiceTests extends ServiceTestBase {
 		void returnsBranchWithFranchise() {
 			FranchiseResponse franchise = new FranchiseResponse(1L, "McDonald's", null, null);
 			BranchDetailResponse detail = new BranchDetailResponse(10L, 1L, "Centro", null, null, franchise);
-			when(dbQuerys.findBranchDetailById(10L)).thenReturn(Mono.just(detail));
+			when(branchRepository.findDetailById(10L)).thenReturn(Mono.just(detail));
 
 			StepVerifier.create(branchService.getBranchById(10L, true))
 					.assertNext(result -> {
@@ -155,13 +155,13 @@ class BranchServiceTests extends ServiceTestBase {
 					})
 					.verifyComplete();
 
-			verify(dbQuerys, never()).findBranchById(any());
+			verify(branchRepository, never()).findById(any());
 		}
 
 		@Test
 		@DisplayName("falla si la sucursal no existe")
 		void failsWhenBranchDoesNotExist() {
-			when(dbQuerys.findBranchById(99L)).thenReturn(Mono.empty());
+			when(branchRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(branchService.getBranchById(99L, false))
 					.expectError(ResourceNotFoundException.class)
@@ -179,15 +179,15 @@ class BranchServiceTests extends ServiceTestBase {
 			Branch existing = new Branch(10L, 1L, "Centro", null, null);
 			Branch updated = new Branch(10L, 1L, "Norte", null, null);
 
-			when(dbQuerys.findBranchById(10L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.branchExistsInFranchiseAndIdNot(1L, "Norte", 10L)).thenReturn(Mono.just(false));
-			when(dbQuerys.updateBranchName(10L, "Norte")).thenReturn(Mono.just(updated));
+			when(branchRepository.findById(10L)).thenReturn(Mono.just(existing));
+			when(branchRepository.existsInFranchiseAndIdNot(1L, "Norte", 10L)).thenReturn(Mono.just(false));
+			when(branchRepository.updateName(10L, "Norte")).thenReturn(Mono.just(updated));
 
 			StepVerifier.create(branchService.updateBranchName(10L, "  Norte  "))
 					.expectNext(updated)
 					.verifyComplete();
 
-			verify(dbQuerys).updateBranchName(10L, "Norte");
+			verify(branchRepository).updateName(10L, "Norte");
 		}
 
 		@Test
@@ -195,26 +195,26 @@ class BranchServiceTests extends ServiceTestBase {
 		void returnsExistingWhenNameIsUnchanged() {
 			Branch existing = new Branch(10L, 1L, "Centro", null, null);
 
-			when(dbQuerys.findBranchById(10L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.branchExistsInFranchiseAndIdNot(1L, "Centro", 10L)).thenReturn(Mono.just(false));
+			when(branchRepository.findById(10L)).thenReturn(Mono.just(existing));
+			when(branchRepository.existsInFranchiseAndIdNot(1L, "Centro", 10L)).thenReturn(Mono.just(false));
 
 			StepVerifier.create(branchService.updateBranchName(10L, "  Centro  "))
 					.expectNext(existing)
 					.verifyComplete();
 
-			verify(dbQuerys, never()).updateBranchName(any(), any());
+			verify(branchRepository, never()).updateName(any(), any());
 		}
 
 		@Test
 		@DisplayName("falla si la sucursal no existe")
 		void failsWhenBranchDoesNotExist() {
-			when(dbQuerys.findBranchById(99L)).thenReturn(Mono.empty());
+			when(branchRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(branchService.updateBranchName(99L, "Norte"))
 					.expectError(ResourceNotFoundException.class)
 					.verify();
 
-			verify(dbQuerys, never()).updateBranchName(any(), any());
+			verify(branchRepository, never()).updateName(any(), any());
 		}
 
 		@Test
@@ -222,14 +222,14 @@ class BranchServiceTests extends ServiceTestBase {
 		void failsWhenDuplicateNameExists() {
 			Branch existing = new Branch(10L, 1L, "Centro", null, null);
 
-			when(dbQuerys.findBranchById(10L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.branchExistsInFranchiseAndIdNot(1L, "Norte", 10L)).thenReturn(Mono.just(true));
+			when(branchRepository.findById(10L)).thenReturn(Mono.just(existing));
+			when(branchRepository.existsInFranchiseAndIdNot(1L, "Norte", 10L)).thenReturn(Mono.just(true));
 
 			StepVerifier.create(branchService.updateBranchName(10L, "Norte"))
 					.expectError(DuplicateResourceException.class)
 					.verify();
 
-			verify(dbQuerys, never()).updateBranchName(any(), any());
+			verify(branchRepository, never()).updateName(any(), any());
 		}
 	}
 }
