@@ -1,0 +1,110 @@
+package com.accenture.franchise.repositorios.r2dbc;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.stereotype.Repository;
+
+import com.accenture.franchise.modelos.Product;
+import com.accenture.franchise.repositorios.ProductRepository;
+
+import io.r2dbc.spi.Row;
+import reactor.core.publisher.Mono;
+
+@Repository
+public class PostgresProductRepository implements ProductRepository {
+
+	private final DatabaseClient client;
+
+	public PostgresProductRepository(DatabaseClient client) {
+		this.client = client;
+	}
+
+	@Override
+	public Mono<Boolean> existsInBranch(Long branchId, String name) {
+		return client.sql("""
+				SELECT COUNT(1) AS total
+				FROM products
+				WHERE branch_id = :branchId AND LOWER(name) = LOWER(:name)
+				""")
+				.bind("branchId", branchId)
+				.bind("name", name)
+				.map((row, meta) -> row.get("total", Long.class) > 0)
+				.one()
+				.defaultIfEmpty(false);
+	}
+
+	@Override
+	public Mono<Product> insert(Long branchId, String name, Integer stock) {
+		return client.sql("""
+				INSERT INTO products (branch_id, name, stock)
+				VALUES (:branchId, :name, :stock)
+				RETURNING id, branch_id, name, stock, created_at, updated_at
+				""")
+				.bind("branchId", branchId)
+				.bind("name", name)
+				.bind("stock", stock)
+				.map((row, meta) -> mapProduct(row))
+				.one();
+	}
+
+	@Override
+	public Mono<Product> findById(Long id) {
+		if (id == null) {
+			return Mono.empty();
+		}
+		return client.sql("""
+				SELECT id, branch_id, name, stock, created_at, updated_at
+				FROM products
+				WHERE id = :id
+				""")
+				.bind("id", id)
+				.map((row, meta) -> mapProduct(row))
+				.one();
+	}
+
+	@Override
+	public Mono<Boolean> deleteByIdAndBranchId(Long id, Long branchId) {
+		return client.sql("""
+				DELETE FROM products
+				WHERE id = :id AND branch_id = :branchId
+				""")
+				.bind("id", id)
+				.bind("branchId", branchId)
+				.fetch()
+				.rowsUpdated()
+				.map(rows -> rows > 0)
+				.defaultIfEmpty(false);
+	}
+
+	@Override
+	public Mono<Product> updateStock(Long id, Integer stock) {
+		return client.sql("""
+				UPDATE products
+				SET stock = :stock, updated_at = NOW()
+				WHERE id = :id
+				RETURNING id, branch_id, name, stock, created_at, updated_at
+				""")
+				.bind("id", id)
+				.bind("stock", stock)
+				.map((row, meta) -> mapProduct(row))
+				.one();
+	}
+
+	private Product mapProduct(Row row) {
+		return new Product(
+				row.get("id", Long.class),
+				row.get("branch_id", Long.class),
+				row.get("name", String.class),
+				row.get("stock", Integer.class),
+				toInstant(row, "created_at"),
+				toInstant(row, "updated_at")
+		);
+	}
+
+	private Instant toInstant(Row row, String column) {
+		OffsetDateTime value = row.get(column, OffsetDateTime.class);
+		return value != null ? value.toInstant() : null;
+	}
+}
