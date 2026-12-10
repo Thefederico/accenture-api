@@ -1,0 +1,29 @@
+### Create a new franchise
+POST http://localhost:8080/api/v1/franchises
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Franquicia Norte"
+}
+
+### List franchises (paginated)
+GET http://localhost:8080/api/v1/franchises?offset=0&limit=20
+Accept: application/json
+
+### List franchises (filtered by name and/or id)
+GET http://localhost:8080/api/v1/franchises?offset=0&limit=20&name=Norte&id=1
+Accept: application/json
+
+### Get franchise details by ID
+GET http://localhost:8080/api/v1/franchises/1
+Accept: application/json
+
+### Update franchise name
+PATCH http://localhost:8080/api/v1/franchises/1/name
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Franquicia Norte Actualizada"
+}

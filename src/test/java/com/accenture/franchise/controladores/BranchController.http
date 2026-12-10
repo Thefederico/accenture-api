@@ -1,0 +1,33 @@
+### Add a branch to a franchise
+POST http://localhost:8080/api/v1/franchises/1/branches
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Sucursal Centro"
+}
+
+### List branches by franchise (paginated)
+GET http://localhost:8080/api/v1/franchises/1/branches?offset=0&limit=20
+Accept: application/json
+
+### List branches by franchise (filtered by name)
+GET http://localhost:8080/api/v1/franchises/1/branches?offset=0&limit=20&name=Centro
+Accept: application/json
+
+### Get branch details by ID
+GET http://localhost:8080/api/v1/branches/1
+Accept: application/json
+
+### Get branch details by ID including franchise
+GET http://localhost:8080/api/v1/branches/1?includeFranchise=true
+Accept: application/json
+
+### Update branch name
+PATCH http://localhost:8080/api/v1/branches/1/name
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Sucursal Centro Actualizada"
+}
