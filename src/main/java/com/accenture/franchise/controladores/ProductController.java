@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +16,7 @@ import com.accenture.franchise.config.AppLogger;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
+import com.accenture.franchise.dtos.UpdateStockRequest;
 import com.accenture.franchise.servicios.ProductService;
 
 import jakarta.validation.Valid;
@@ -76,5 +78,20 @@ public class ProductController {
 				productId);
 		return productService.removeProductFromBranch(branchId, productId)
 				.thenReturn(ResponseEntity.noContent().build());
+	}
+
+	@PatchMapping("/products/{productId}/stock")
+	public Mono<ResponseEntity<ProductResponse>> updateProductStock(
+			@PathVariable Long productId,
+			@Valid @RequestBody UpdateStockRequest request
+	) {
+		AppLogger.info(
+				ProductController.class,
+				"PATCH /api/v1/products/{}/stock stock={}",
+				productId,
+				request.stock());
+		return productService.updateProductStock(productId, request.stock())
+				.map(ProductResponse::from)
+				.map(ResponseEntity::ok);
 	}
 }
