@@ -1,0 +1,44 @@
+package com.accenture.franchise.controladores;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.accenture.franchise.config.AppLogger;
+import com.accenture.franchise.dtos.ProductRequest;
+import com.accenture.franchise.dtos.ProductResponse;
+import com.accenture.franchise.servicios.ProductService;
+
+import jakarta.validation.Valid;
+import reactor.core.publisher.Mono;
+
+@RestController
+@RequestMapping("/api/v1")
+public class ProductController {
+
+	private final ProductService productService;
+
+	public ProductController(ProductService productService) {
+		this.productService = productService;
+	}
+
+	@PostMapping("/branches/{branchId}/products")
+	public Mono<ResponseEntity<ProductResponse>> addProductToBranch(
+			@PathVariable Long branchId,
+			@Valid @RequestBody ProductRequest request
+	) {
+		AppLogger.info(
+				ProductController.class,
+				"POST /api/v1/branches/{}/products name={} stock={}",
+				branchId,
+				request.name(),
+				request.stock());
+		return productService.addProductToBranch(branchId, request.name(), request.stock())
+				.map(ProductResponse::from)
+				.map(body -> ResponseEntity.status(HttpStatus.CREATED).body(body));
+	}
+}
