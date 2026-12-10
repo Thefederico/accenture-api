@@ -6,7 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.accenture.franchise.config.JestStyleExtension;
-import com.accenture.franchise.repositorios.DbQuerys;
+import com.accenture.franchise.repositorios.BranchRepository;
+import com.accenture.franchise.repositorios.FranchiseRepository;
 
 /**
  * Base para pruebas unitarias de servicios con patrón equivalente a Jest:
@@ -18,10 +19,12 @@ import com.accenture.franchise.repositorios.DbQuerys;
 @ExtendWith(JestStyleExtension.class)
 abstract class ServiceTestBase {
 
-	protected DbQuerys dbQuerys;
+	protected FranchiseRepository franchiseRepository;
+	protected BranchRepository branchRepository;
 
 	@BeforeEach
 	void setUpMocks() {
-		dbQuerys = mock(DbQuerys.class);
+		franchiseRepository = mock(FranchiseRepository.class);
+		branchRepository = mock(BranchRepository.class);
 	}
 }

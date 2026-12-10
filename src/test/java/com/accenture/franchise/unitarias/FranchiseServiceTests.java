@@ -28,7 +28,7 @@ class FranchiseServiceTests extends ServiceTestBase {
 
 	@BeforeEach
 	void setUp() {
-		franchiseService = new FranchiseService(dbQuerys);
+		franchiseService = new FranchiseService(franchiseRepository, branchRepository);
 	}
 
 	@Nested
@@ -40,26 +40,26 @@ class FranchiseServiceTests extends ServiceTestBase {
 		void createsFranchise() {
 			Franchise saved = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.franchiseExistsByName("McDonald's")).thenReturn(Mono.just(false));
-			when(dbQuerys.insertFranchise("McDonald's")).thenReturn(Mono.just(saved));
+			when(franchiseRepository.existsByName("McDonald's")).thenReturn(Mono.just(false));
+			when(franchiseRepository.insert("McDonald's")).thenReturn(Mono.just(saved));
 
 			StepVerifier.create(franchiseService.createFranchise("  McDonald's  "))
 					.expectNext(saved)
 					.verifyComplete();
 
-			verify(dbQuerys).insertFranchise("McDonald's");
+			verify(franchiseRepository).insert("McDonald's");
 		}
 
 		@Test
 		@DisplayName("falla si la franquicia ya existe")
 		void failsWhenFranchiseAlreadyExists() {
-			when(dbQuerys.franchiseExistsByName("McDonald's")).thenReturn(Mono.just(true));
+			when(franchiseRepository.existsByName("McDonald's")).thenReturn(Mono.just(true));
 
 			StepVerifier.create(franchiseService.createFranchise("  McDonald's  "))
 					.expectError(DuplicateResourceException.class)
 					.verify();
 
-			verify(dbQuerys, never()).insertFranchise(any());
+			verify(franchiseRepository, never()).insert(any());
 		}
 	}
 
@@ -73,15 +73,15 @@ class FranchiseServiceTests extends ServiceTestBase {
 			Franchise existing = new Franchise(1L, "McDonald's", null, null);
 			Franchise updated = new Franchise(1L, "Burger King", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.franchiseExistsByNameAndIdNot("Burger King", 1L)).thenReturn(Mono.just(false));
-			when(dbQuerys.updateFranchiseName(1L, "Burger King")).thenReturn(Mono.just(updated));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(existing));
+			when(franchiseRepository.existsByNameAndIdNot("Burger King", 1L)).thenReturn(Mono.just(false));
+			when(franchiseRepository.updateName(1L, "Burger King")).thenReturn(Mono.just(updated));
 
 			StepVerifier.create(franchiseService.updateFranchiseName(1L, "  Burger King  "))
 					.expectNext(updated)
 					.verifyComplete();
 
-			verify(dbQuerys).updateFranchiseName(1L, "Burger King");
+			verify(franchiseRepository).updateName(1L, "Burger King");
 		}
 
 		@Test
@@ -89,27 +89,27 @@ class FranchiseServiceTests extends ServiceTestBase {
 		void returnsExistingWhenNameIsUnchanged() {
 			Franchise existing = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.franchiseExistsByNameAndIdNot("McDonald's", 1L)).thenReturn(Mono.just(false));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(existing));
+			when(franchiseRepository.existsByNameAndIdNot("McDonald's", 1L)).thenReturn(Mono.just(false));
 
 			StepVerifier.create(franchiseService.updateFranchiseName(1L, "  McDonald's  "))
 					.expectNext(existing)
 					.verifyComplete();
 
-			verify(dbQuerys, never()).updateFranchiseName(any(), any());
+			verify(franchiseRepository, never()).updateName(any(), any());
 		}
 
 		@Test
 		@DisplayName("falla si la franquicia no existe")
 		void failsWhenFranchiseDoesNotExist() {
-			when(dbQuerys.findFranchiseById(99L)).thenReturn(Mono.empty());
+			when(franchiseRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(franchiseService.updateFranchiseName(99L, "Burger King"))
 					.expectError(ResourceNotFoundException.class)
 					.verify();
 
-			verify(dbQuerys, never()).franchiseExistsByNameAndIdNot(any(), any());
-			verify(dbQuerys, never()).updateFranchiseName(any(), any());
+			verify(franchiseRepository, never()).existsByNameAndIdNot(any(), any());
+			verify(franchiseRepository, never()).updateName(any(), any());
 		}
 
 		@Test
@@ -117,14 +117,14 @@ class FranchiseServiceTests extends ServiceTestBase {
 		void failsWhenDuplicateNameExists() {
 			Franchise existing = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(existing));
-			when(dbQuerys.franchiseExistsByNameAndIdNot("Burger King", 1L)).thenReturn(Mono.just(true));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(existing));
+			when(franchiseRepository.existsByNameAndIdNot("Burger King", 1L)).thenReturn(Mono.just(true));
 
 			StepVerifier.create(franchiseService.updateFranchiseName(1L, "Burger King"))
 					.expectError(DuplicateResourceException.class)
 					.verify();
 
-			verify(dbQuerys, never()).updateFranchiseName(any(), any());
+			verify(franchiseRepository, never()).updateName(any(), any());
 		}
 	}
 
@@ -137,8 +137,8 @@ class FranchiseServiceTests extends ServiceTestBase {
 		void returnsPage() {
 			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.listFranchises(null, null, 0, 20)).thenReturn(Flux.just(franchise));
-			when(dbQuerys.countFranchises(null, null)).thenReturn(Mono.just(1L));
+			when(franchiseRepository.list(null, null, 0, 20)).thenReturn(Flux.just(franchise));
+			when(franchiseRepository.count(null, null)).thenReturn(Mono.just(1L));
 
 			StepVerifier.create(franchiseService.listFranchises(null, null, 0, 20))
 					.assertNext(page -> {
@@ -155,8 +155,8 @@ class FranchiseServiceTests extends ServiceTestBase {
 		@Test
 		@DisplayName("ajusta offset y limit fuera de rango")
 		void clampsOffsetAndLimit() {
-			when(dbQuerys.listFranchises(1L, "Mc", 0, 100)).thenReturn(Flux.empty());
-			when(dbQuerys.countFranchises(1L, "Mc")).thenReturn(Mono.just(0L));
+			when(franchiseRepository.list(1L, "Mc", 0, 100)).thenReturn(Flux.empty());
+			when(franchiseRepository.count(1L, "Mc")).thenReturn(Mono.just(0L));
 
 			StepVerifier.create(franchiseService.listFranchises(1L, "Mc", -5, 500))
 					.assertNext(page -> {
@@ -166,8 +166,8 @@ class FranchiseServiceTests extends ServiceTestBase {
 					})
 					.verifyComplete();
 
-			verify(dbQuerys).listFranchises(1L, "Mc", 0, 100);
-			verify(dbQuerys).countFranchises(1L, "Mc");
+			verify(franchiseRepository).list(1L, "Mc", 0, 100);
+			verify(franchiseRepository).count(1L, "Mc");
 		}
 	}
 
@@ -180,8 +180,8 @@ class FranchiseServiceTests extends ServiceTestBase {
 		void returnsFranchiseDetails() {
 			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
 
-			when(dbQuerys.findFranchiseById(1L)).thenReturn(Mono.just(franchise));
-			when(dbQuerys.countBranchesByFranchiseId(1L, null)).thenReturn(Mono.just(3L));
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(franchise));
+			when(branchRepository.countByFranchiseId(1L, null)).thenReturn(Mono.just(3L));
 
 			StepVerifier.create(franchiseService.getFranchiseDetails(1L))
 					.assertNext(detail -> {
@@ -195,13 +195,13 @@ class FranchiseServiceTests extends ServiceTestBase {
 		@Test
 		@DisplayName("falla si la franquicia no existe")
 		void failsWhenFranchiseDoesNotExist() {
-			when(dbQuerys.findFranchiseById(99L)).thenReturn(Mono.empty());
+			when(franchiseRepository.findById(99L)).thenReturn(Mono.empty());
 
 			StepVerifier.create(franchiseService.getFranchiseDetails(99L))
 					.expectError(ResourceNotFoundException.class)
 					.verify();
 
-			verify(dbQuerys, never()).countBranchesByFranchiseId(any(), any());
+			verify(branchRepository, never()).countByFranchiseId(any(), any());
 		}
 	}
 }
