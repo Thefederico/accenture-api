@@ -43,15 +43,19 @@ public class FranchiseController {
 
 	@GetMapping("/franchises")
 	public Mono<ResponseEntity<PageResponse<FranchiseResponse>>> listFranchises(
+			@RequestParam(required = false) Long id,
+			@RequestParam(required = false) String name,
 			@RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit
 	) {
 		AppLogger.info(
 				FranchiseController.class,
-				"GET /api/v1/franchises offset={} limit={}",
+				"GET /api/v1/franchises id={} name={} offset={} limit={}",
+				id,
+				name,
 				offset,
 				limit);
-		return franchiseService.listFranchises(offset, limit)
+		return franchiseService.listFranchises(id, name, offset, limit)
 				.map(ResponseEntity::ok);
 	}
 
