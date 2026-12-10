@@ -74,19 +74,21 @@ public class FranchiseService {
                         }));
     }
 
-    public Mono<PageResponse<FranchiseResponse>> listFranchises(int offset, int limit) {
+    public Mono<PageResponse<FranchiseResponse>> listFranchises(Long id, String name, int offset, int limit) {
         int safeOffset = Math.max(offset, 0);
         int safeLimit = Math.min(Math.max(limit, 1), 100);
 
         AppLogger.info(
                 FranchiseService.class,
-                "Listing franchises offset={} limit={}",
+                "Listing franchises id={} name={} offset={} limit={}",
+                id,
+                name,
                 safeOffset,
                 safeLimit);
 
         return Mono.zip(
-                dbQuerys.listFranchises(safeOffset, safeLimit).collectList(),
-                dbQuerys.countFranchises()
+                dbQuerys.listFranchises(id, name, safeOffset, safeLimit).collectList(),
+                dbQuerys.countFranchises(id, name)
         ).map(tuple -> {
             List<FranchiseResponse> items = tuple.getT1().stream()
                     .map(FranchiseResponse::from)

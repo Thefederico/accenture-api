@@ -6,6 +6,8 @@ import java.time.OffsetDateTime;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 
+import com.accenture.franchise.libreria.QueryFilterPipeline;
+import com.accenture.franchise.modelos.Branch;
 import com.accenture.franchise.modelos.Franchise;
 
 import io.r2dbc.spi.Row;
@@ -40,8 +42,13 @@ public class DbQuerys {
     }
 
     public Mono<Franchise> findFranchiseById(Long id) {
-        return client.sql("SELECT id, name, created_at, updated_at FROM franchises WHERE id = :id")
-                .bind("id", id)
+        if (id == null) {
+            return Mono.empty();
+        }
+        return QueryFilterPipeline.from("SELECT id, name, created_at, updated_at FROM franchises")
+                .byId("id", id)
+                .build()
+                .bindTo(client)
                 .map((row, meta) -> mapFranchise(row))
                 .one();
     }
@@ -84,22 +91,82 @@ public class DbQuerys {
                 .one();
     }
 
-    public Flux<Franchise> listFranchises(int offset, int limit) {
-        return client.sql("""
-				SELECT id, name, created_at, updated_at
-				FROM franchises
-				ORDER BY id
-				OFFSET :offset
-				LIMIT :limit
-				""")
-                .bind("offset", offset)
-                .bind("limit", limit)
+    public Flux<Franchise> listFranchises(Long id, String name, int offset, int limit) {
+        return QueryFilterPipeline.from("SELECT id, name, created_at, updated_at FROM franchises")
+                .byId("id", id)
+                .byName(name)
+                .paginate("id", offset, limit)
+                .build()
+                .bindTo(client)
                 .map((row, meta) -> mapFranchise(row))
                 .all();
     }
 
-    public Mono<Long> countFranchises() {
-        return client.sql("SELECT COUNT(1) AS total FROM franchises")
+    public Mono<Long> countFranchises(Long id, String name) {
+        return QueryFilterPipeline.from("SELECT COUNT(1) AS total FROM franchises")
+                .byId("id", id)
+                .byName(name)
+                .build()
+                .bindTo(client)
+                .map((row, meta) -> row.get("total", Long.class))
+                .one()
+                .defaultIfEmpty(0L);
+    }
+
+    public Mono<Boolean> branchExistsInFranchise(Long franchiseId, String name) {
+        return client.sql("""
+				SELECT COUNT(1) AS total
+				FROM branches
+				WHERE franchise_id = :franchiseId AND LOWER(name) = LOWER(:name)
+				""")
+                .bind("franchiseId", franchiseId)
+                .bind("name", name)
+                .map((row, meta) -> row.get("total", Long.class) > 0)
+                .one()
+                .defaultIfEmpty(false);
+    }
+
+    public Mono<Branch> insertBranch(Long franchiseId, String name) {
+        return client.sql("""
+				INSERT INTO branches (franchise_id, name)
+				VALUES (:franchiseId, :name)
+				RETURNING id, franchise_id, name, created_at, updated_at
+				""")
+                .bind("franchiseId", franchiseId)
+                .bind("name", name)
+                .map((row, meta) -> mapBranch(row))
+                .one();
+    }
+
+    private Branch mapBranch(Row row) {
+        return new Branch(
+                row.get("id", Long.class),
+                row.get("franchise_id", Long.class),
+                row.get("name", String.class),
+                toInstant(row, "created_at"),
+                toInstant(row, "updated_at")
+        );
+    }
+
+    public Flux<Branch> listBranchesByFranchiseId(Long franchiseId, String name, int offset, int limit) {
+        return QueryFilterPipeline
+                .from("SELECT id, franchise_id, name, created_at, updated_at FROM branches")
+                .byId("franchise_id", franchiseId)
+                .byName(name)
+                .paginate("id ASC", offset, limit)
+                .build()
+                .bindTo(client)
+                .map((row, meta) -> mapBranch(row))
+                .all();
+    }
+
+    public Mono<Long> countBranchesByFranchiseId(Long franchiseId, String name) {
+        return QueryFilterPipeline
+                .from("SELECT COUNT(1) AS total FROM branches")
+                .byId("franchise_id", franchiseId)
+                .byName(name)
+                .build()
+                .bindTo(client)
                 .map((row, meta) -> row.get("total", Long.class))
                 .one()
                 .defaultIfEmpty(0L);
