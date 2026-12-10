@@ -7,12 +7,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 
 import com.accenture.franchise.dtos.BranchRequest;
 import com.accenture.franchise.dtos.BranchResponse;
 import com.accenture.franchise.dtos.FranchiseRequest;
 import com.accenture.franchise.dtos.FranchiseResponse;
+import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
 import com.accenture.franchise.errores.ApiErrorResponse;
@@ -146,6 +148,56 @@ class ProductControllerE2ETests extends E2ETestTemplate {
 
 			assertThat(badRequest).isNotNull();
 			assertThat(badRequest.status()).isEqualTo(400);
+		}
+	}
+
+	@Nested
+	@DisplayName("GET /api/v1/branches/{branchId}/products")
+	class ListProductsByBranch {
+
+		@Test
+		@DisplayName("lista productos filtrando por nombre y paginando")
+		void listsFilteredAndPaginatedProducts() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			String token = UUID.randomUUID().toString();
+			createProduct(branch.id(), "E2E Burger " + token, 10);
+			createProduct(branch.id(), "E2E Fries " + token, 20);
+
+			PageResponse<ProductResponse> page = webTestClient.get()
+					.uri(uriBuilder -> uriBuilder
+							.path("/api/v1/branches/{branchId}/products")
+							.queryParam("name", "Burger")
+							.queryParam("offset", 0)
+							.queryParam("limit", 10)
+							.build(branch.id()))
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<PageResponse<ProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(page).isNotNull();
+			assertThat(page.total()).isEqualTo(1L);
+			assertThat(page.offset()).isEqualTo(0);
+			assertThat(page.limit()).isEqualTo(10);
+			assertThat(page.items()).hasSize(1);
+			assertThat(page.items().get(0).name()).contains("Burger");
+		}
+
+		@Test
+		@DisplayName("devuelve 404 si la sucursal no existe")
+		void returnsNotFoundWhenBranchMissing() {
+			ApiErrorResponse notFound = webTestClient.get()
+					.uri("/api/v1/branches/{branchId}/products", 999999L)
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
 		}
 	}
 }
