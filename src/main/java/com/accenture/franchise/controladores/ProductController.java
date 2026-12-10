@@ -2,6 +2,7 @@ package com.accenture.franchise.controladores;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -61,5 +62,19 @@ public class ProductController {
 				limit);
 		return productService.listProductsByBranch(branchId, name, offset, limit)
 				.map(ResponseEntity::ok);
+	}
+
+	@DeleteMapping("/branches/{branchId}/products/{productId}")
+	public Mono<ResponseEntity<Void>> removeProductFromBranch(
+			@PathVariable Long branchId,
+			@PathVariable Long productId
+	) {
+		AppLogger.info(
+				ProductController.class,
+				"DELETE /api/v1/branches/{}/products/{}",
+				branchId,
+				productId);
+		return productService.removeProductFromBranch(branchId, productId)
+				.thenReturn(ResponseEntity.noContent().build());
 	}
 }
