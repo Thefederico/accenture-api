@@ -1,0 +1,12 @@
+.git/
+.gitignore
+.env
+.vscode/
+.idea/
+*.iml
+.DS_Store
+target/
+HELP.md
+AGENTS.md
+README.md
+terraform/
