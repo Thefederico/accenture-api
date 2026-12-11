@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.r2dbc.core.FetchSpec;
 import org.springframework.r2dbc.core.RowsFetchSpec;
 
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.modelos.Product;
 
 import reactor.core.publisher.Flux;
@@ -204,6 +205,30 @@ class PostgresProductRepositoryTests extends RepositoryTestTemplate {
 					.verifyComplete();
 
 			verify(client).sql(expectedSql);
+		}
+	}
+
+	@Nested
+	@DisplayName("findTopStockProductsByFranchiseId")
+	class TopStock {
+
+		@Test
+		@DisplayName("consulta con DISTINCT ON (b.id) haciendo bind de franchiseId")
+		@SuppressWarnings("unchecked")
+		void findTopStockProductsUsesDistinctOnAndBindsFranchiseId() {
+			RowsFetchSpec<BranchTopProductResponse> fetchSpec = mock(RowsFetchSpec.class);
+			BranchTopProductResponse row = new BranchTopProductResponse(10L, "Centro", 1L, "Hamburguesa", 80);
+
+			when(client.sql(anyString())).thenReturn(spec);
+			when(spec.bind("franchiseId", 7L)).thenReturn(spec);
+			when(spec.map(any(BiFunction.class))).thenReturn(fetchSpec);
+			when(fetchSpec.all()).thenReturn(Flux.just(row));
+
+			StepVerifier.create(productRepository.findTopStockProductsByFranchiseId(7L))
+					.expectNext(row)
+					.verifyComplete();
+
+			verify(spec).bind("franchiseId", 7L);
 		}
 	}
 }
