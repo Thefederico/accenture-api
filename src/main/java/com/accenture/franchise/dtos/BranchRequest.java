@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record BranchRequest(
 		@NotBlank(message = "Branch name is required")
-		@Size(max = 150, message = "Branch name must not exceed 150 characters")
+		@Size(min = 1, max = 150, message = "Branch name must be between 1 and 150 characters")
 		String name
 ) {
 }
