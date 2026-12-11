@@ -2,6 +2,7 @@ package com.accenture.franchise.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -10,9 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 
+import com.accenture.franchise.dtos.BranchRequest;
+import com.accenture.franchise.dtos.BranchResponse;
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.dtos.FranchiseRequest;
 import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
+import com.accenture.franchise.dtos.ProductRequest;
+import com.accenture.franchise.dtos.ProductResponse;
 import com.accenture.franchise.dtos.UpdateNameRequest;
 import com.accenture.franchise.errores.ApiErrorResponse;
 
@@ -184,6 +190,81 @@ class FranchiseControllerE2ETests extends E2ETestTemplate {
 			assertThat(notFound).isNotNull();
 			assertThat(notFound.status()).isEqualTo(404);
 			assertThat(notFound.message()).contains("999999999");
+		}
+	}
+
+	@Nested
+	@DisplayName("GET /api/v1/franchises/{franchiseId}/top-stock-products")
+	class TopStockProducts {
+
+		private BranchResponse createBranch(Long franchiseId, String name) {
+			BranchResponse branch = webTestClient.post()
+					.uri("/api/v1/franchises/{franchiseId}/branches", franchiseId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new BranchRequest(name))
+					.exchange()
+					.expectStatus().isCreated()
+					.expectBody(BranchResponse.class)
+					.returnResult()
+					.getResponseBody();
+			assertThat(branch).isNotNull();
+			return branch;
+		}
+
+		private ProductResponse createProduct(Long branchId, String name, int stock) {
+			ProductResponse product = webTestClient.post()
+					.uri("/api/v1/branches/{branchId}/products", branchId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new ProductRequest(name, stock))
+					.exchange()
+					.expectStatus().isCreated()
+					.expectBody(ProductResponse.class)
+					.returnResult()
+					.getResponseBody();
+			assertThat(product).isNotNull();
+			return product;
+		}
+
+		@Test
+		@DisplayName("retorna el producto con mayor stock por cada sucursal de la franquicia")
+		void returnsTopStockProductPerBranch() {
+			FranchiseResponse franchise = createFranchise("E2E Top Franchise " + UUID.randomUUID());
+			BranchResponse branchA = createBranch(franchise.id(), "Sucursal A " + UUID.randomUUID());
+			BranchResponse branchB = createBranch(franchise.id(), "Sucursal B " + UUID.randomUUID());
+
+			createProduct(branchA.id(), "Prod A1", 10);
+			ProductResponse topA = createProduct(branchA.id(), "Prod A2 Top", 95);
+			ProductResponse topB = createProduct(branchB.id(), "Prod B1 Top", 120);
+			createProduct(branchB.id(), "Prod B2", 40);
+
+			List<BranchTopProductResponse> result = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}/top-stock-products", franchise.id())
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<List<BranchTopProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(result).isNotNull().hasSize(2);
+			assertThat(result).containsExactly(
+					new BranchTopProductResponse(branchA.id(), branchA.name(), topA.id(), topA.name(), 95),
+					new BranchTopProductResponse(branchB.id(), branchB.name(), topB.id(), topB.name(), 120)
+			);
+		}
+
+		@Test
+		@DisplayName("devuelve 404 si la franquicia no existe")
+		void returnsNotFoundWhenFranchiseMissing() {
+			ApiErrorResponse notFound = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}/top-stock-products", 999999999L)
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
 		}
 	}
 }

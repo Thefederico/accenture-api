@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.errores.DuplicateResourceException;
 import com.accenture.franchise.errores.ResourceNotFoundException;
@@ -28,7 +29,7 @@ class FranchiseServiceTests extends ServiceTestBase {
 
 	@BeforeEach
 	void setUp() {
-		franchiseService = new FranchiseService(franchiseRepository, branchRepository);
+		franchiseService = new FranchiseService(franchiseRepository, branchRepository, productRepository);
 	}
 
 	@Nested
@@ -202,6 +203,39 @@ class FranchiseServiceTests extends ServiceTestBase {
 					.verify();
 
 			verify(branchRepository, never()).countByFranchiseId(any(), any());
+		}
+	}
+
+	@Nested
+	@DisplayName("getTopStockProductsByFranchise")
+	class GetTopStockProductsByFranchise {
+
+		@Test
+		@DisplayName("retorna el producto con mayor stock por sucursal cuando la franquicia existe")
+		void returnsTopStockProductsByBranch() {
+			Franchise franchise = new Franchise(1L, "McDonald's", null, null);
+			BranchTopProductResponse top = new BranchTopProductResponse(10L, "Centro", 5L, "Big Mac", 90);
+
+			when(franchiseRepository.findById(1L)).thenReturn(Mono.just(franchise));
+			when(productRepository.findTopStockProductsByFranchiseId(1L)).thenReturn(Flux.just(top));
+
+			StepVerifier.create(franchiseService.getTopStockProductsByFranchise(1L))
+					.expectNext(top)
+					.verifyComplete();
+
+			verify(productRepository).findTopStockProductsByFranchiseId(1L);
+		}
+
+		@Test
+		@DisplayName("falla con ResourceNotFoundException si la franquicia no existe")
+		void failsWhenFranchiseDoesNotExist() {
+			when(franchiseRepository.findById(99L)).thenReturn(Mono.empty());
+
+			StepVerifier.create(franchiseService.getTopStockProductsByFranchise(99L))
+					.expectError(ResourceNotFoundException.class)
+					.verify();
+
+			verify(productRepository, never()).findTopStockProductsByFranchiseId(any());
 		}
 	}
 }

@@ -164,6 +164,55 @@ class ProductServiceTests extends ServiceTestBase {
 	}
 
 	@Nested
+	@DisplayName("updateProductName")
+	class UpdateProductName {
+
+		@Test
+		@DisplayName("actualiza el nombre normalizado cuando el producto existe y no hay duplicado")
+		void updateProductNameUpdatesSuccessfully() {
+			Product existing = new Product(100L, 10L, "Hamburguesa", 25, Instant.now(), Instant.now());
+			Product updated = new Product(100L, 10L, "Hamburguesa Doble", 25, Instant.now(), Instant.now());
+
+			when(productRepository.findById(100L)).thenReturn(Mono.just(existing));
+			when(productRepository.existsInBranchAndIdNot(10L, "Hamburguesa Doble", 100L)).thenReturn(Mono.just(false));
+			when(productRepository.updateName(100L, "Hamburguesa Doble")).thenReturn(Mono.just(updated));
+
+			StepVerifier.create(service.updateProductName(100L, "  Hamburguesa Doble  "))
+					.expectNext(updated)
+					.verifyComplete();
+
+			verify(productRepository).updateName(100L, "Hamburguesa Doble");
+		}
+
+		@Test
+		@DisplayName("lanza ResourceNotFoundException si el producto no existe")
+		void updateProductNameThrowsNotFoundWhenMissing() {
+			when(productRepository.findById(404L)).thenReturn(Mono.empty());
+
+			StepVerifier.create(service.updateProductName(404L, "Nuevo Nombre"))
+					.expectError(ResourceNotFoundException.class)
+					.verify();
+
+			verify(productRepository, never()).updateName(anyLong(), anyString());
+		}
+
+		@Test
+		@DisplayName("lanza DuplicateResourceException si ya existe otro producto con ese nombre en la sucursal")
+		void updateProductNameThrowsConflictWhenDuplicate() {
+			Product existing = new Product(100L, 10L, "Hamburguesa", 25, Instant.now(), Instant.now());
+
+			when(productRepository.findById(100L)).thenReturn(Mono.just(existing));
+			when(productRepository.existsInBranchAndIdNot(10L, "Papas", 100L)).thenReturn(Mono.just(true));
+
+			StepVerifier.create(service.updateProductName(100L, "Papas"))
+					.expectError(DuplicateResourceException.class)
+					.verify();
+
+			verify(productRepository, never()).updateName(anyLong(), anyString());
+		}
+	}
+
+	@Nested
 	@DisplayName("listProductsByBranch")
 	class ListProductsByBranch {
 

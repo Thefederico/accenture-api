@@ -17,6 +17,7 @@ import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
+import com.accenture.franchise.dtos.UpdateNameRequest;
 import com.accenture.franchise.dtos.UpdateStockRequest;
 import com.accenture.franchise.errores.ApiErrorResponse;
 
@@ -312,6 +313,74 @@ class ProductControllerE2ETests extends E2ETestTemplate {
 
 			assertThat(badRequest).isNotNull();
 			assertThat(badRequest.status()).isEqualTo(400);
+		}
+	}
+
+	@Nested
+	@DisplayName("PATCH /api/v1/products/{productId}/name")
+	class UpdateProductName {
+
+		@Test
+		@DisplayName("actualiza el nombre del producto y devuelve 200")
+		void updatesProductName() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			ProductResponse product = createProduct(branch.id(), "E2E Name Old " + UUID.randomUUID(), 10);
+			String newName = "E2E Name New " + UUID.randomUUID();
+
+			ProductResponse updated = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/name", product.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest("  " + newName + "  "))
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(ProductResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(updated).isNotNull();
+			assertThat(updated.id()).isEqualTo(product.id());
+			assertThat(updated.name()).isEqualTo(newName);
+		}
+
+		@Test
+		@DisplayName("devuelve 409 si ya existe otro producto con ese nombre en la sucursal")
+		void returnsConflictOnDuplicateName() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branch = createBranch(franchise.id());
+			String existingName = "E2E Existing " + UUID.randomUUID();
+			createProduct(branch.id(), existingName, 10);
+			ProductResponse second = createProduct(branch.id(), "E2E Second " + UUID.randomUUID(), 15);
+
+			ApiErrorResponse conflict = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/name", second.id())
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest(existingName))
+					.exchange()
+					.expectStatus().isEqualTo(409)
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(conflict).isNotNull();
+			assertThat(conflict.status()).isEqualTo(409);
+		}
+
+		@Test
+		@DisplayName("devuelve 404 si el producto no existe")
+		void returnsNotFoundWhenProductMissing() {
+			ApiErrorResponse notFound = webTestClient.patch()
+					.uri("/api/v1/products/{productId}/name", 999999L)
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new UpdateNameRequest("Nuevo Nombre"))
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
 		}
 	}
 }

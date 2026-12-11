@@ -153,6 +153,27 @@ class PostgresProductRepositoryTests extends RepositoryTestTemplate {
 			verify(spec).bind("id", 4L);
 			verify(spec).bind("stock", 50);
 		}
+
+		@Test
+		@DisplayName("actualiza el nombre haciendo bind de id y name")
+		@SuppressWarnings("unchecked")
+		void updateNameBindsIdAndName() {
+			RowsFetchSpec<Product> fetchSpec = mock(RowsFetchSpec.class);
+			Product updated = new Product(4L, 10L, "Malteada Fresa", 50, Instant.now(), Instant.now());
+
+			when(client.sql(anyString())).thenReturn(spec);
+			when(spec.bind("id", 4L)).thenReturn(spec);
+			when(spec.bind("name", "Malteada Fresa")).thenReturn(spec);
+			when(spec.map(any(BiFunction.class))).thenReturn(fetchSpec);
+			when(fetchSpec.one()).thenReturn(Mono.just(updated));
+
+			StepVerifier.create(productRepository.updateName(4L, "Malteada Fresa"))
+					.expectNext(updated)
+					.verifyComplete();
+
+			verify(spec).bind("id", 4L);
+			verify(spec).bind("name", "Malteada Fresa");
+		}
 	}
 
 	@Nested
