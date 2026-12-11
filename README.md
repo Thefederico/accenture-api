@@ -218,6 +218,7 @@ El flujo `.github/workflows/ci.yml` se ejecuta en `push` y `pull_request` a `mai
 - Levanta `postgres:16-alpine` y ejecuta `./mvnw -B test`.
 - Verifica la construcción de la imagen Docker (`docker build`).
 - Valida formato y sintaxis de Terraform (`terraform fmt -check`, `terraform validate`).
+- En `push` a `main` (tras pasar los checks anteriores), dispara el despliegue en Render vía `RENDER_DEPLOY_HOOK_URL`.
 
 ---
 
