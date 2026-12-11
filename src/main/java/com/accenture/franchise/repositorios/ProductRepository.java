@@ -1,5 +1,6 @@
 package com.accenture.franchise.repositorios;
 
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.modelos.Product;
 
 import reactor.core.publisher.Flux;
@@ -20,4 +21,6 @@ public interface ProductRepository {
 	Mono<Boolean> deleteByIdAndBranchId(Long id, Long branchId);
 
 	Mono<Product> updateStock(Long id, Integer stock);
+
+	Flux<BranchTopProductResponse> findTopStockProductsByFranchiseId(Long franchiseId);
 }

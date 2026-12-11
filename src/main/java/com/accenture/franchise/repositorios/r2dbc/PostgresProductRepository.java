@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.libreria.QueryFilterPipeline;
 import com.accenture.franchise.modelos.Product;
 import com.accenture.franchise.repositorios.ProductRepository;
@@ -118,6 +119,31 @@ public class PostgresProductRepository implements ProductRepository {
 				.bind("stock", stock)
 				.map((row, meta) -> mapProduct(row))
 				.one();
+	}
+
+	@Override
+	public Flux<BranchTopProductResponse> findTopStockProductsByFranchiseId(Long franchiseId) {
+		return client.sql("""
+				SELECT DISTINCT ON (b.id)
+				    b.id AS branch_id,
+				    b.name AS branch_name,
+				    p.id AS product_id,
+				    p.name AS product_name,
+				    p.stock AS stock
+				FROM branches b
+				INNER JOIN products p ON p.branch_id = b.id
+				WHERE b.franchise_id = :franchiseId
+				ORDER BY b.id ASC, p.stock DESC, p.id ASC
+				""")
+				.bind("franchiseId", franchiseId)
+				.map((row, meta) -> new BranchTopProductResponse(
+						row.get("branch_id", Long.class),
+						row.get("branch_name", String.class),
+						row.get("product_id", Long.class),
+						row.get("product_name", String.class),
+						row.get("stock", Integer.class)
+				))
+				.all();
 	}
 
 	private Product mapProduct(Row row) {
