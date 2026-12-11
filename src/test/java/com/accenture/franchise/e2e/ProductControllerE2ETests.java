@@ -249,6 +249,39 @@ class ProductControllerE2ETests extends E2ETestTemplate {
 			assertThat(notFound).isNotNull();
 			assertThat(notFound.status()).isEqualTo(404);
 		}
+
+		@Test
+		@DisplayName("devuelve 404 si el producto pertenece a otra sucursal y no lo elimina")
+		void returnsNotFoundWhenProductBelongsToAnotherBranch() {
+			FranchiseResponse franchise = createFranchise();
+			BranchResponse branchA = createBranch(franchise.id());
+			BranchResponse branchB = createBranch(franchise.id());
+			ProductResponse productInA = createProduct(branchA.id(), "E2E BranchA Prod " + UUID.randomUUID(), 15);
+
+			ApiErrorResponse notFound = webTestClient.delete()
+					.uri("/api/v1/branches/{branchId}/products/{productId}", branchB.id(), productInA.id())
+					.exchange()
+					.expectStatus().isNotFound()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(notFound).isNotNull();
+			assertThat(notFound.status()).isEqualTo(404);
+
+			PageResponse<ProductResponse> branchAProducts = webTestClient.get()
+					.uri("/api/v1/branches/{branchId}/products", branchA.id())
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<PageResponse<ProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(branchAProducts).isNotNull();
+			assertThat(branchAProducts.items())
+					.extracting(ProductResponse::id)
+					.contains(productInA.id());
+		}
 	}
 
 	@Nested
