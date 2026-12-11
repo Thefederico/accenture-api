@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record UpdateNameRequest(
 		@NotBlank(message = "Name is required")
-		@Size(max = 150, message = "Name must not exceed 150 characters")
+		@Size(min = 1, max = 150, message = "Name must be between 1 and 150 characters")
 		String name
 ) {
 }

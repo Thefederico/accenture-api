@@ -81,6 +81,24 @@ class FranchiseControllerE2ETests extends E2ETestTemplate {
 		}
 
 		@Test
+		@DisplayName("devuelve 400 si el nombre está vacío")
+		void returnsBadRequestOnEmptyName() {
+			ApiErrorResponse badRequest = webTestClient.post()
+					.uri("/api/v1/franchises")
+					.contentType(MediaType.APPLICATION_JSON)
+					.bodyValue(new FranchiseRequest(""))
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(badRequest).isNotNull();
+			assertThat(badRequest.status()).isEqualTo(400);
+			assertThat(badRequest.details()).containsKey("name");
+		}
+
+		@Test
 		@DisplayName("devuelve 400 si el nombre está en blanco")
 		void returnsBadRequestOnBlankName() {
 			ApiErrorResponse badRequest = webTestClient.post()
@@ -123,6 +141,54 @@ class FranchiseControllerE2ETests extends E2ETestTemplate {
 			assertThat(page.items())
 					.extracting(FranchiseResponse::id)
 					.contains(created.id());
+		}
+
+		@Test
+		@DisplayName("devuelve 400 si offset es negativo o limit supera el rango")
+		void returnsBadRequestOnInvalidPagination() {
+			ApiErrorResponse badOffset = webTestClient.get()
+					.uri("/api/v1/franchises?offset=-1&limit=20")
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(badOffset).isNotNull();
+			assertThat(badOffset.status()).isEqualTo(400);
+			assertThat(badOffset.details()).containsKey("offset");
+		}
+	}
+
+	@Nested
+	@DisplayName("GET /api/v1/franchises/{franchiseId}")
+	class GetFranchiseDetails {
+
+		@Test
+		@DisplayName("devuelve 400 si franchiseId no es positivo o no es numérico")
+		void returnsBadRequestOnInvalidFranchiseId() {
+			ApiErrorResponse nonPositive = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}", 0)
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(nonPositive).isNotNull();
+			assertThat(nonPositive.status()).isEqualTo(400);
+			assertThat(nonPositive.details()).containsKey("franchiseId");
+
+			ApiErrorResponse nonNumeric = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}", "abc")
+					.exchange()
+					.expectStatus().isBadRequest()
+					.expectBody(ApiErrorResponse.class)
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(nonNumeric).isNotNull();
+			assertThat(nonNumeric.status()).isEqualTo(400);
 		}
 	}
 
@@ -249,6 +315,56 @@ class FranchiseControllerE2ETests extends E2ETestTemplate {
 			assertThat(result).containsExactly(
 					new BranchTopProductResponse(branchA.id(), branchA.name(), topA.id(), topA.name(), 95),
 					new BranchTopProductResponse(branchB.id(), branchB.name(), topB.id(), topB.name(), 120)
+			);
+		}
+
+		@Test
+		@DisplayName("en empate de stock máximo retorna un producto por sucursal eligiendo el de menor id")
+		void returnsSingleTopProductUsingLowestIdOnTie() {
+			FranchiseResponse franchise = createFranchise("E2E Tie Franchise " + UUID.randomUUID());
+			BranchResponse branch = createBranch(franchise.id(), "Sucursal Empate " + UUID.randomUUID());
+
+			ProductResponse firstTie = createProduct(branch.id(), "Prod Empate 1", 80);
+			createProduct(branch.id(), "Prod Empate 2", 80);
+			createProduct(branch.id(), "Prod Menor", 20);
+
+			List<BranchTopProductResponse> result = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}/top-stock-products", franchise.id())
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<List<BranchTopProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(result).isNotNull().containsExactly(
+					new BranchTopProductResponse(branch.id(), branch.name(), firstTie.id(), firstTie.name(), 80)
+			);
+		}
+
+		@Test
+		@DisplayName("omite las sucursales que no tienen productos")
+		void omitsBranchesWithoutProducts() {
+			FranchiseResponse franchise = createFranchise("E2E EmptyBranch Franchise " + UUID.randomUUID());
+			BranchResponse branchWithProduct = createBranch(franchise.id(), "Sucursal Con Producto " + UUID.randomUUID());
+			createBranch(franchise.id(), "Sucursal Sin Productos " + UUID.randomUUID());
+
+			ProductResponse product = createProduct(branchWithProduct.id(), "Unico Prod", 50);
+
+			List<BranchTopProductResponse> result = webTestClient.get()
+					.uri("/api/v1/franchises/{franchiseId}/top-stock-products", franchise.id())
+					.exchange()
+					.expectStatus().isOk()
+					.expectBody(new ParameterizedTypeReference<List<BranchTopProductResponse>>() {})
+					.returnResult()
+					.getResponseBody();
+
+			assertThat(result).isNotNull().containsExactly(
+					new BranchTopProductResponse(
+							branchWithProduct.id(),
+							branchWithProduct.name(),
+							product.id(),
+							product.name(),
+							50)
 			);
 		}
 

@@ -20,9 +20,18 @@ import com.accenture.franchise.dtos.FranchiseRequest;
 import com.accenture.franchise.dtos.FranchiseResponse;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.UpdateNameRequest;
+import com.accenture.franchise.errores.ApiErrorResponse;
 import com.accenture.franchise.servicios.FranchiseService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -35,6 +44,14 @@ public class FranchiseController {
 		this.franchiseService = franchiseService;
 	}
 
+	@Operation(summary = "Create a new franchise")
+	@ApiResponses({
+		@ApiResponse(responseCode = "201", description = "Franchise created"),
+		@ApiResponse(responseCode = "400", description = "Invalid request",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+		@ApiResponse(responseCode = "409", description = "Franchise already exists",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	})
 	@PostMapping("/franchises")
 	public Mono<ResponseEntity<FranchiseResponse>> createFranchise(
 			@Valid @RequestBody FranchiseRequest request) {
@@ -44,12 +61,18 @@ public class FranchiseController {
 				.map(body -> ResponseEntity.status(HttpStatus.CREATED).body(body));
 	}
 
+	@Operation(summary = "List franchises with optional filters and pagination")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Franchises retrieved"),
+		@ApiResponse(responseCode = "400", description = "Invalid query parameters",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	})
 	@GetMapping("/franchises")
 	public Mono<ResponseEntity<PageResponse<FranchiseResponse>>> listFranchises(
-			@RequestParam(defaultValue = "0") int offset,
-			@RequestParam(defaultValue = "20") int limit,
+			@RequestParam(defaultValue = "0") @Min(0) int offset,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
 			@RequestParam(required = false) String name,
-			@RequestParam(required = false) Long id) {
+			@RequestParam(required = false) @Positive Long id) {
 		AppLogger.info(
 				FranchiseController.class,
 				"GET /api/v1/franchises offset={} limit={} name={} id={}",
@@ -61,17 +84,35 @@ public class FranchiseController {
 				.map(ResponseEntity::ok);
 	}
 
+	@Operation(summary = "Get franchise details by ID")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Franchise found"),
+		@ApiResponse(responseCode = "400", description = "Invalid franchise ID",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+		@ApiResponse(responseCode = "404", description = "Franchise not found",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	})
 	@GetMapping("/franchises/{franchiseId}")
 	public Mono<ResponseEntity<FranchiseDetailResponse>> getFranchiseDetails(
-			@PathVariable Long franchiseId) {
+			@PathVariable @Positive Long franchiseId) {
 		AppLogger.info(FranchiseController.class, "GET /api/v1/franchises/{}", franchiseId);
 		return franchiseService.getFranchiseDetails(franchiseId)
 				.map(ResponseEntity::ok);
 	}
 
+	@Operation(summary = "Update franchise name")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Franchise name updated"),
+		@ApiResponse(responseCode = "400", description = "Invalid request or franchise ID",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+		@ApiResponse(responseCode = "404", description = "Franchise not found",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+		@ApiResponse(responseCode = "409", description = "Franchise name already exists",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	})
 	@PatchMapping("/franchises/{franchiseId}/name")
 	public Mono<ResponseEntity<FranchiseResponse>> updateFranchiseName(
-			@PathVariable Long franchiseId,
+			@PathVariable @Positive Long franchiseId,
 			@Valid @RequestBody UpdateNameRequest request) {
 		AppLogger.info(
 				FranchiseController.class,
@@ -83,9 +124,17 @@ public class FranchiseController {
 				.map(ResponseEntity::ok);
 	}
 
+	@Operation(summary = "Get the top-stock product per branch for a franchise")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Top-stock products retrieved"),
+		@ApiResponse(responseCode = "400", description = "Invalid franchise ID",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+		@ApiResponse(responseCode = "404", description = "Franchise not found",
+				content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	})
 	@GetMapping("/franchises/{franchiseId}/top-stock-products")
 	public Mono<ResponseEntity<List<BranchTopProductResponse>>> getTopStockProducts(
-			@PathVariable Long franchiseId) {
+			@PathVariable @Positive Long franchiseId) {
 		AppLogger.info(
 				FranchiseController.class,
 				"GET /api/v1/franchises/{}/top-stock-products",

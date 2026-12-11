@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record FranchiseRequest(
 		@NotBlank(message = "Franchise name is required")
-		@Size(max = 150, message = "Franchise name must not exceed 150 characters")
+		@Size(min = 1, max = 150, message = "Franchise name must be between 1 and 150 characters")
 		String name
 ) {
 }

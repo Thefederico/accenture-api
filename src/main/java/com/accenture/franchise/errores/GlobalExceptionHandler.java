@@ -34,9 +34,13 @@ public class GlobalExceptionHandler {
 		Map<String, String> details = new LinkedHashMap<>();
 		ex.getParameterValidationResults().forEach(result -> {
 			String paramName = result.getMethodParameter().getParameterName();
-			String key = paramName != null ? paramName : "parameter";
-			result.getResolvableErrors().forEach(error ->
-					details.putIfAbsent(key, error.getDefaultMessage()));
+			String fallbackKey = paramName != null ? paramName : "parameter";
+			result.getResolvableErrors().forEach(error -> {
+				String key = error instanceof FieldError fieldError
+						? fieldError.getField()
+						: fallbackKey;
+				details.putIfAbsent(key, error.getDefaultMessage());
+			});
 		});
 		return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", details);
 	}
