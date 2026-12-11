@@ -14,6 +14,10 @@ else
   echo "Aviso: no se encontró $ENV_FILE; usando variables de entorno actuales." >&2
 fi
 
+if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  unset CLOUDFLARE_EMAIL CLOUDFLARE_API_KEY
+fi
+
 export TF_VAR_custom_domain="${TF_VAR_custom_domain:-api.upegui.xyz}"
 
 if [[ -n "${CLOUDFLARE_ZONE_ID:-}" ]]; then

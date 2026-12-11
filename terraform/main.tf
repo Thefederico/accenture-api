@@ -51,7 +51,7 @@ resource "cloudflare_dns_record" "api_cname" {
   name    = var.custom_domain
   content = "${render_web_service.franchise_api.slug}.onrender.com"
   type    = "CNAME"
-  proxied = true
+  proxied = false
   ttl     = 1
   comment = "Managed by Terraform for Render Franchise API"
 }

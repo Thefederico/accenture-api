@@ -35,7 +35,7 @@ variable "web_plan" {
 
 variable "custom_domain" {
   type        = string
-  description = "Optional custom domain (e.g. api-franquicias.yourdomain.com)"
+  description = "Optional custom domain (e.g. api.upegui.xyz)"
   default     = ""
 }
 
