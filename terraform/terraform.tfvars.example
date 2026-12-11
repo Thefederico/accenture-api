@@ -1,0 +1,8 @@
+project_name       = "franchise-api"
+render_region      = "oregon"
+repo_url           = "https://github.com/<tu-usuario>/<tu-repo>"
+repo_branch        = "main"
+postgres_plan      = "free"
+web_plan           = "free"
+custom_domain      = "api.upegui.xyz"
+cloudflare_zone_id = ""
