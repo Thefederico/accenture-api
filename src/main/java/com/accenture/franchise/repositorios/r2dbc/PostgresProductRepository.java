@@ -39,6 +39,21 @@ public class PostgresProductRepository implements ProductRepository {
 	}
 
 	@Override
+	public Mono<Boolean> existsInBranchAndIdNot(Long branchId, String name, Long id) {
+		return client.sql("""
+				SELECT COUNT(1) AS total
+				FROM products
+				WHERE branch_id = :branchId AND LOWER(name) = LOWER(:name) AND id <> :id
+				""")
+				.bind("branchId", branchId)
+				.bind("name", name)
+				.bind("id", id)
+				.map((row, meta) -> row.get("total", Long.class) > 0)
+				.one()
+				.defaultIfEmpty(false);
+	}
+
+	@Override
 	public Mono<Product> insert(Long branchId, String name, Integer stock) {
 		return client.sql("""
 				INSERT INTO products (branch_id, name, stock)
@@ -117,6 +132,20 @@ public class PostgresProductRepository implements ProductRepository {
 				""")
 				.bind("id", id)
 				.bind("stock", stock)
+				.map((row, meta) -> mapProduct(row))
+				.one();
+	}
+
+	@Override
+	public Mono<Product> updateName(Long id, String name) {
+		return client.sql("""
+				UPDATE products
+				SET name = :name, updated_at = NOW()
+				WHERE id = :id
+				RETURNING id, branch_id, name, stock, created_at, updated_at
+				""")
+				.bind("id", id)
+				.bind("name", name)
 				.map((row, meta) -> mapProduct(row))
 				.one();
 	}

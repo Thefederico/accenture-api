@@ -1,5 +1,7 @@
 package com.accenture.franchise.controladores;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.accenture.franchise.config.AppLogger;
+import com.accenture.franchise.dtos.BranchTopProductResponse;
 import com.accenture.franchise.dtos.FranchiseDetailResponse;
 import com.accenture.franchise.dtos.FranchiseRequest;
 import com.accenture.franchise.dtos.FranchiseResponse;
@@ -77,6 +80,18 @@ public class FranchiseController {
 				request.name());
 		return franchiseService.updateFranchiseName(franchiseId, request.name())
 				.map(FranchiseResponse::from)
+				.map(ResponseEntity::ok);
+	}
+
+	@GetMapping("/franchises/{franchiseId}/top-stock-products")
+	public Mono<ResponseEntity<List<BranchTopProductResponse>>> getTopStockProducts(
+			@PathVariable Long franchiseId) {
+		AppLogger.info(
+				FranchiseController.class,
+				"GET /api/v1/franchises/{}/top-stock-products",
+				franchiseId);
+		return franchiseService.getTopStockProductsByFranchise(franchiseId)
+				.collectList()
 				.map(ResponseEntity::ok);
 	}
 }

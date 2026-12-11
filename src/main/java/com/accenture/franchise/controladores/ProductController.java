@@ -16,6 +16,7 @@ import com.accenture.franchise.config.AppLogger;
 import com.accenture.franchise.dtos.PageResponse;
 import com.accenture.franchise.dtos.ProductRequest;
 import com.accenture.franchise.dtos.ProductResponse;
+import com.accenture.franchise.dtos.UpdateNameRequest;
 import com.accenture.franchise.dtos.UpdateStockRequest;
 import com.accenture.franchise.servicios.ProductService;
 
@@ -91,6 +92,21 @@ public class ProductController {
 				productId,
 				request.stock());
 		return productService.updateProductStock(productId, request.stock())
+				.map(ProductResponse::from)
+				.map(ResponseEntity::ok);
+	}
+
+	@PatchMapping("/products/{productId}/name")
+	public Mono<ResponseEntity<ProductResponse>> updateProductName(
+			@PathVariable Long productId,
+			@Valid @RequestBody UpdateNameRequest request
+	) {
+		AppLogger.info(
+				ProductController.class,
+				"PATCH /api/v1/products/{}/name newName={}",
+				productId,
+				request.name());
+		return productService.updateProductName(productId, request.name())
 				.map(ProductResponse::from)
 				.map(ResponseEntity::ok);
 	}

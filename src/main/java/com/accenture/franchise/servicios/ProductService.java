@@ -105,6 +105,35 @@ public class ProductService {
 								updated.getStock())));
 	}
 
+	public Mono<Product> updateProductName(Long productId, String name) {
+		String cleanName = name.trim();
+		AppLogger.info(ProductService.class, "Updating product name productId={} to name={}", productId, cleanName);
+
+		return productRepository.findById(productId)
+				.switchIfEmpty(Mono.defer(() -> {
+					AppLogger.warn(ProductService.class, "Product not found id={}", productId);
+					return Mono.error(new ResourceNotFoundException("Product not found with id: " + productId));
+				}))
+				.flatMap(product -> productRepository.existsInBranchAndIdNot(product.getBranchId(), cleanName, product.getId())
+						.flatMap(exists -> {
+							if (Boolean.TRUE.equals(exists)) {
+								AppLogger.warn(
+										ProductService.class,
+										"Product already exists name={} in branchId={}",
+										cleanName,
+										product.getBranchId());
+								return Mono.error(new DuplicateResourceException(
+										"Product already exists in branch " + product.getBranchId() + " with name: " + cleanName));
+							}
+							return productRepository.updateName(product.getId(), cleanName)
+									.doOnSuccess(updated -> AppLogger.info(
+											ProductService.class,
+											"Product name updated id={} name={}",
+											updated.getId(),
+											updated.getName()));
+						}));
+	}
+
 	public Mono<PageResponse<ProductResponse>> listProductsByBranch(
 			Long branchId,
 			String name,
